@@ -1,0 +1,2068 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ward Stock Management System</title>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <!-- Signature Pad -->
+    <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.5/dist/signature_pad.umd.min.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Sarabun', 'sans-serif'] },
+                    // ปรับ Theme เป็นโทนสีเขียวมรกต (Emerald) และเขียวอมฟ้า (Teal)
+                    colors: { 
+                        primary: '#10b981',   // emerald-500
+                        secondary: '#14b8a6', // teal-500
+                        danger: '#ef4444', 
+                        warning: '#f59e0b', 
+                        success: '#10b981',
+                        surface: '#ffffff',
+                        background: '#f8fafc' // slate-50
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #f8fafc; font-family: 'Sarabun', sans-serif; color: #334155; }
+        .fade-in { animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+        
+        /* Custom Scrollbar แนว Clean */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        /* Signature Canvas */
+        .signature-pad { border: 2px dashed #cbd5e1; border-radius: 1rem; width: 100%; height: 150px; background-color: #ffffff; touch-action: none; transition: border-color 0.3s; }
+        .signature-pad:hover { border-color: #10b981; }
+        
+        /* ปุ่ม Gradient หลัก */
+        .btn-gradient { background: linear-gradient(135deg, #10b981 0%, #14b8a6 100%); transition: all 0.3s ease; }
+        .btn-gradient:hover { background: linear-gradient(135deg, #059669 0%, #0d9488 100%); box-shadow: 0 10px 15px -3px rgba(16, 185, 129, 0.3), 0 4px 6px -2px rgba(16, 185, 129, 0.15); transform: translateY(-1px); }
+        
+        /* Sidebar Collapse Styles */
+        @media (min-width: 768px) {
+            #sidebar { transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1); overflow-x: hidden; }
+            #sidebar.collapsed { width: 5.5rem; }
+            #sidebar.collapsed .sidebar-text { display: none; }
+            #sidebar.collapsed .nav-btn { justify-content: center; padding-left: 0; padding-right: 0; margin-left: 0.5rem; margin-right: 0.5rem; }
+            #sidebar.collapsed .nav-btn i { margin-right: 0 !important; font-size: 1.25rem; }
+            #sidebar.collapsed #sidebarLogoIcon { font-size: 2rem; margin-bottom: 0; }
+            #sidebar.collapsed .logo-container { padding: 1.5rem 0; min-height: auto; }
+            #sidebar.collapsed #sidebarUserBox { padding: 0.5rem; justify-content: center; background-color: transparent; border-color: transparent; box-shadow: none; }
+        }
+
+        /* Glassmorphism Effect เบาๆ สำหรับบางส่วน */
+        .glass-panel { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.2); }
+    </style>
+</head>
+<body class="antialiased overflow-x-hidden selection:bg-emerald-200 selection:text-emerald-900">
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="fixed inset-0 bg-white/90 z-[100] flex flex-col items-center justify-center hidden backdrop-blur-sm transition-opacity">
+        <div class="relative w-20 h-20 mb-4">
+            <div class="absolute inset-0 border-4 border-emerald-100 rounded-full"></div>
+            <div class="absolute inset-0 border-4 border-primary rounded-full border-t-transparent animate-spin"></div>
+            <i class="fas fa-pills absolute inset-0 flex items-center justify-center text-primary text-xl"></i>
+        </div>
+        <h2 class="text-xl font-bold text-slate-700 tracking-wide" id="loadingText">กำลังประมวลผล...</h2>
+        <p class="text-slate-400 text-sm mt-2">กรุณารอสักครู่</p>
+    </div>
+
+    <!-- Login Screen -->
+    <div id="loginScreen" class="fixed inset-0 bg-gradient-to-br from-emerald-400 via-teal-500 to-emerald-700 z-50 flex items-center justify-center fade-in">
+        <!-- Decorator circles -->
+        <div class="absolute top-[-10%] left-[-10%] w-96 h-96 bg-white/10 rounded-full blur-3xl"></div>
+        <div class="absolute bottom-[-10%] right-[-10%] w-96 h-96 bg-emerald-900/20 rounded-full blur-3xl"></div>
+
+        <div class="glass-panel rounded-[2rem] shadow-2xl p-8 md:p-10 w-11/12 max-w-md text-center relative z-10">
+            <div class="bg-gradient-to-br from-emerald-100 to-teal-50 w-24 h-24 rounded-full flex items-center justify-center mx-auto mb-6 shadow-inner border border-emerald-200/50">
+                <i class="fas fa-hand-holding-medical text-5xl text-transparent bg-clip-text bg-gradient-to-br from-emerald-500 to-teal-600"></i>
+            </div>
+            <h1 class="text-3xl font-bold mb-2 text-slate-800">เข้าสู่ระบบ</h1>
+            <p class="text-slate-500 mb-8 font-medium">ระบบตรวจสอบคลังยาหอผู้ป่วย</p>
+            
+            <form id="loginForm" onsubmit="handleLogin(event)">
+                <div class="mb-5 text-left relative">
+                    <label class="block text-sm font-bold text-slate-700 mb-2 ml-1">เลือกหอผู้ป่วย / ผู้ใช้งาน</label>
+                    <div class="relative">
+                        <i class="fas fa-hospital-user absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                        <select id="loginUser" class="w-full pl-11 p-3.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/50 focus:border-primary focus:bg-white transition-all outline-none appearance-none" required>
+                            <option value="">-- โหลดข้อมูลผู้ใช้... --</option>
+                        </select>
+                        <i class="fas fa-chevron-down absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-sm"></i>
+                    </div>
+                </div>
+                <div class="mb-8 text-left relative">
+                    <label class="block text-sm font-bold text-slate-700 mb-2 ml-1">รหัสผ่าน</label>
+                    <div class="relative">
+                        <i class="fas fa-lock absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                        <input type="password" id="loginPass" class="w-full pl-11 p-3.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/50 focus:border-primary focus:bg-white transition-all outline-none" placeholder="••••••••" required>
+                    </div>
+                </div>
+                <button type="submit" class="w-full btn-gradient text-white font-bold py-4 rounded-xl text-lg shadow-emerald-500/30">
+                    เข้าสู่ระบบ <i class="fas fa-arrow-right ml-2 opacity-80"></i>
+                </button>
+            </form>
+            <div class="mt-8 text-xs text-slate-400">
+                <p>กลุ่มงานเภสัชกรรม โรงพยาบาลสมเด็จพระพุทธเลิศหล้า</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Layout -->
+    <div id="mainLayout" class="hidden h-screen flex flex-col md:flex-row bg-background">
+        
+        <!-- Sidebar (Desktop) / Bottom Nav (Mobile) -->
+        <nav id="sidebar" class="bg-white w-full md:w-64 flex-shrink-0 shadow-[4px_0_24px_rgba(0,0,0,0.02)] z-40 flex md:flex-col justify-between md:justify-start fixed bottom-0 md:relative md:bottom-auto order-last md:order-first border-t md:border-t-0 border-slate-100">
+            <div class="hidden md:block p-6 border-b border-slate-100 text-center logo-container">
+                <div class="inline-flex items-center justify-center w-12 h-12 bg-emerald-50 rounded-xl mb-3">
+                    <i class="fas fa-briefcase-medical text-2xl text-primary transition-all duration-300" id="sidebarLogoIcon"></i>
+                </div>
+                <h2 class="font-bold text-xl leading-tight text-slate-800 sidebar-text tracking-wide">Ward Stock<br><span class="text-xs font-semibold text-emerald-500 uppercase tracking-widest">Management</span></h2>
+            </div>
+            
+            <div class="flex md:flex-col w-full px-3 py-2 md:py-6 gap-2 overflow-x-auto">
+                <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn flex-1 md:flex-none flex flex-col md:flex-row items-center p-3.5 rounded-2xl text-slate-500 hover:bg-emerald-50 hover:text-primary transition-all active-nav group">
+                    <i class="fas fa-chart-pie md:mr-3 text-xl mb-1 md:mb-0 transition-transform group-hover:scale-110"></i> <span class="text-[10px] md:text-sm font-bold sidebar-text">ภาพรวมระบบ</span>
+                </button>
+                <button onclick="switchTab('audit')" id="nav-audit" class="nav-btn flex-1 md:flex-none flex flex-col md:flex-row items-center p-3.5 rounded-2xl text-slate-500 hover:bg-emerald-50 hover:text-primary transition-all group">
+                    <i class="fas fa-clipboard-check md:mr-3 text-xl mb-1 md:mb-0 transition-transform group-hover:scale-110"></i> <span class="text-[10px] md:text-sm font-bold sidebar-text">ตรวจสอบยา</span>
+                </button>
+                <button onclick="switchTab('history')" id="nav-history" class="nav-btn flex-1 md:flex-none flex flex-col md:flex-row items-center p-3.5 rounded-2xl text-slate-500 hover:bg-emerald-50 hover:text-primary transition-all group">
+                    <i class="fas fa-history md:mr-3 text-xl mb-1 md:mb-0 transition-transform group-hover:scale-110"></i> <span class="text-[10px] md:text-sm font-bold sidebar-text">ประวัติการตรวจ</span>
+                </button>
+                
+                <!-- Admin Only Navs -->
+                <div id="adminNavs" class="hidden md:flex flex-col gap-2 w-full mt-auto border-t pt-5 border-slate-100">
+                    <div class="px-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest hidden md:block sidebar-text mb-1">ส่วนผู้ดูแลระบบ</div>
+                    <button onclick="switchTab('master')" id="nav-master" class="nav-btn flex-1 md:flex-none flex flex-col md:flex-row items-center p-3.5 rounded-2xl text-slate-500 hover:bg-emerald-50 hover:text-primary transition-all group">
+                        <i class="fas fa-database md:mr-3 text-xl mb-1 md:mb-0 transition-transform group-hover:scale-110"></i> <span class="text-[10px] md:text-sm font-bold sidebar-text">ฐานข้อมูลยา</span>
+                    </button>
+                    <button onclick="switchTab('settings')" id="nav-settings" class="nav-btn flex-1 md:flex-none flex flex-col md:flex-row items-center p-3.5 rounded-2xl text-slate-500 hover:bg-emerald-50 hover:text-primary transition-all group">
+                        <i class="fas fa-cog md:mr-3 text-xl mb-1 md:mb-0 transition-transform group-hover:scale-110"></i> <span class="text-[10px] md:text-sm font-bold sidebar-text">ตั้งค่าระบบ</span>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="hidden md:block p-4 mt-auto mb-2">
+                <div class="bg-gradient-to-br from-emerald-50 to-teal-50 rounded-2xl p-4 border border-emerald-100 flex items-center justify-between transition-all" id="sidebarUserBox">
+                    <div class="sidebar-text flex-1 min-w-0 pr-2">
+                        <p class="text-sm font-bold text-emerald-900 truncate" id="displayUsername">User</p>
+                        <p class="text-xs text-emerald-600 font-medium truncate" id="displayWard">Ward</p>
+                    </div>
+                    <button onclick="logout()" class="text-slate-400 hover:text-danger hover:bg-red-50 p-2.5 rounded-xl transition-all shrink-0" title="ออกจากระบบ">
+                        <i class="fas fa-sign-out-alt"></i>
+                    </button>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 flex flex-col h-[calc(100vh-75px)] md:h-screen overflow-hidden relative">
+            
+            <!-- Top Header (Mobile & Desktop) -->
+            <header class="bg-white/80 backdrop-blur-md shadow-sm z-30 px-6 py-4 flex justify-between items-center border-b border-slate-100 sticky top-0">
+                <div class="flex items-center gap-4">
+                    <button onclick="toggleSidebar()" class="hidden md:flex items-center justify-center w-10 h-10 text-slate-500 hover:bg-emerald-50 hover:text-primary rounded-xl transition-colors focus:outline-none" title="ซ่อน/แสดง เมนู">
+                        <i class="fas fa-bars-staggered text-lg"></i>
+                    </button>
+                    <div>
+                        <h1 class="text-xl md:text-2xl font-bold text-slate-800 tracking-tight" id="headerTitle">ภาพรวมระบบ</h1>
+                        <p class="hidden md:block text-xs text-slate-500 font-medium mt-0.5"><i class="far fa-calendar-alt mr-1"></i> <span id="headerDate">วันที่...</span></p>
+                    </div>
+                </div>
+                <div class="md:hidden flex items-center gap-3 bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-100">
+                    <i class="fas fa-user-circle text-primary"></i>
+                    <span class="text-xs font-bold text-emerald-800" id="displayUsernameMobile">User</span>
+                    <div class="w-px h-4 bg-emerald-200 mx-1"></div>
+                    <button onclick="logout()" class="text-slate-400 hover:text-danger"><i class="fas fa-power-off"></i></button>
+                </div>
+            </header>
+
+            <!-- Content Container -->
+            <div class="flex-1 overflow-y-auto p-4 md:p-8 pb-24 md:pb-8 relative">
+                
+                <!-- TAB 1: Dashboard -->
+                <div id="tab-dashboard" class="tab-content fade-in">
+                    <!-- KPI Cards -->
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 mb-8">
+                        <div class="bg-white rounded-3xl p-6 shadow-[0_2px_10px_rgba(0,0,0,0.02)] border border-slate-100 flex flex-col relative overflow-hidden group">
+                            <div class="absolute -right-4 -top-4 w-24 h-24 bg-blue-50 rounded-full opacity-50 group-hover:scale-110 transition-transform"></div>
+                            <div class="text-slate-500 text-sm font-bold mb-2 flex items-center relative z-10"><div class="w-8 h-8 rounded-lg bg-blue-100 text-blue-500 flex items-center justify-center mr-3"><i class="fas fa-layer-group"></i></div> ยาทั้งหมดในคลัง</div>
+                            <div class="text-4xl font-extrabold text-slate-800 mt-auto relative z-10" id="kpiTotalItems">0</div>
+                            <div class="text-xs text-slate-400 mt-1 font-medium relative z-10">รายการยาทั้งหมด</div>
+                        </div>
+                        <div class="bg-white rounded-3xl p-6 shadow-[0_2px_10px_rgba(0,0,0,0.02)] border border-slate-100 flex flex-col relative overflow-hidden group">
+                            <div class="absolute -right-4 -top-4 w-24 h-24 bg-amber-50 rounded-full opacity-50 group-hover:scale-110 transition-transform"></div>
+                            <div class="text-slate-500 text-sm font-bold mb-2 flex items-center relative z-10"><div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-500 flex items-center justify-center mr-3"><i class="fas fa-arrow-trend-up"></i></div> มูลค่า Over Stock</div>
+                            <div class="text-4xl font-extrabold text-amber-500 mt-auto relative z-10" id="kpiOverValue">฿0</div>
+                            <div class="text-xs text-slate-400 mt-1 font-medium relative z-10">บาท (อ้างอิงรอบล่าสุด)</div>
+                        </div>
+                        <div class="bg-white rounded-3xl p-6 shadow-[0_2px_10px_rgba(0,0,0,0.02)] border border-slate-100 flex flex-col relative overflow-hidden group">
+                            <div class="absolute -right-4 -top-4 w-24 h-24 bg-red-50 rounded-full opacity-50 group-hover:scale-110 transition-transform"></div>
+                            <div class="text-slate-500 text-sm font-bold mb-2 flex items-center relative z-10"><div class="w-8 h-8 rounded-lg bg-red-100 text-red-500 flex items-center justify-center mr-3"><i class="fas fa-exclamation-circle"></i></div> มูลค่ายา Expired</div>
+                            <div class="text-4xl font-extrabold text-red-500 mt-auto relative z-10" id="kpiExpValue">฿0</div>
+                            <div class="text-xs text-slate-400 mt-1 font-medium relative z-10">บาท (อ้างอิงรอบล่าสุด)</div>
+                        </div>
+                        <div class="bg-white rounded-3xl p-6 shadow-[0_2px_10px_rgba(0,0,0,0.02)] border border-slate-100 flex flex-col relative overflow-hidden group">
+                            <div class="absolute -right-4 -top-4 w-24 h-24 bg-orange-50 rounded-full opacity-50 group-hover:scale-110 transition-transform"></div>
+                            <div class="text-slate-500 text-sm font-bold mb-2 flex items-center relative z-10"><div class="w-8 h-8 rounded-lg bg-orange-100 text-orange-500 flex items-center justify-center mr-3"><i class="fas fa-hourglass-half"></i></div> ยาใกล้หมดอายุ</div>
+                            <div class="text-4xl font-extrabold text-orange-500 mt-auto relative z-10" id="kpiNearExp">0</div>
+                            <div class="text-xs text-slate-400 mt-1 font-medium relative z-10">รายการ (< 6 เดือน)</div>
+                        </div>
+                    </div>
+
+                    <!-- Charts Area -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+                        <div class="bg-white rounded-3xl p-6 md:p-8 shadow-[0_2px_10px_rgba(0,0,0,0.02)] border border-slate-100 lg:col-span-2">
+                            <h3 class="font-bold text-slate-700 mb-6 text-lg flex items-center"><i class="fas fa-chart-column text-primary mr-2"></i> เปรียบเทียบ Over Stock / Expired แยกตามหอผู้ป่วย</h3>
+                            <div class="relative h-72"><canvas id="barChart"></canvas></div>
+                        </div>
+                        <div class="bg-white rounded-3xl p-6 md:p-8 shadow-[0_2px_10px_rgba(0,0,0,0.02)] border border-slate-100">
+                            <h3 class="font-bold text-slate-700 mb-6 text-lg flex items-center"><i class="fas fa-chart-pie text-secondary mr-2"></i> สัดส่วนหมวดหมู่ยา</h3>
+                            <div class="relative h-72"><canvas id="doughnutChart"></canvas></div>
+                        </div>
+                    </div>
+
+                    <!-- Urgent Alerts -->
+                    <div class="bg-white rounded-3xl p-6 md:p-8 shadow-[0_2px_10px_rgba(0,0,0,0.02)] border border-slate-100 relative overflow-hidden">
+                        <div class="absolute top-0 right-0 w-32 h-32 bg-red-50 rounded-bl-full -z-10"></div>
+                        <h3 class="font-bold text-slate-800 mb-6 text-lg flex items-center">
+                            <div class="w-10 h-10 rounded-full bg-red-100 text-red-500 flex items-center justify-center mr-3"><i class="fas fa-bell ring-4 ring-red-50 rounded-full"></i></div> 
+                            แจ้งเตือนด่วน (หมดอายุ/ใกล้หมดอายุ)
+                        </h3>
+                        <div class="overflow-x-auto rounded-xl border border-slate-200">
+                            <table class="w-full text-sm text-left whitespace-nowrap">
+                                <thead class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
+                                    <tr>
+                                        <th class="py-4 px-5">หอผู้ป่วย</th>
+                                        <th class="py-4 px-5">ชื่อยา</th>
+                                        <th class="py-4 px-5 text-center">วันหมดอายุ</th>
+                                        <th class="py-4 px-5 text-center">สถานะ</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="alertTableBody" class="divide-y divide-slate-100">
+                                    <!-- Dynamic rows -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: Audit Wizard -->
+                <div id="tab-audit" class="tab-content hidden fade-in">
+                    <div class="bg-white rounded-3xl shadow-[0_4px_20px_rgba(0,0,0,0.03)] border border-slate-100 overflow-hidden">
+                        <!-- Progress Bar -->
+                        <div class="bg-slate-50/50 p-6 border-b border-slate-100 flex justify-between relative">
+                            <div class="absolute top-1/2 left-12 right-12 h-1.5 bg-slate-200 rounded-full -translate-y-1/2 z-0"></div>
+                            <div class="absolute top-1/2 left-12 h-1.5 bg-primary rounded-full -translate-y-1/2 z-0 transition-all duration-500 ease-out" id="wizardProgressLine" style="width: 0%"></div>
+                            
+                            <div class="relative z-10 flex flex-col items-center">
+                                <div class="w-12 h-12 rounded-full bg-primary text-white flex items-center justify-center font-bold text-lg shadow-[0_0_0_6px_rgba(255,255,255,1)]" id="step1Circle">1</div>
+                                <span class="text-xs font-bold mt-3 text-primary uppercase tracking-wide" id="step1Text">ข้อมูลทั่วไป</span>
+                            </div>
+                            <div class="relative z-10 flex flex-col items-center">
+                                <div class="w-12 h-12 rounded-full bg-slate-200 text-slate-500 flex items-center justify-center font-bold text-lg shadow-[0_0_0_6px_rgba(255,255,255,1)] transition-colors duration-300" id="step2Circle">2</div>
+                                <span class="text-xs font-bold mt-3 text-slate-400 uppercase tracking-wide transition-colors duration-300" id="step2Text">ลงข้อมูลนับ</span>
+                            </div>
+                            <div class="relative z-10 flex flex-col items-center">
+                                <div class="w-12 h-12 rounded-full bg-slate-200 text-slate-500 flex items-center justify-center font-bold text-lg shadow-[0_0_0_6px_rgba(255,255,255,1)] transition-colors duration-300" id="step3Circle">3</div>
+                                <span class="text-xs font-bold mt-3 text-slate-400 uppercase tracking-wide transition-colors duration-300" id="step3Text">สรุปผล</span>
+                            </div>
+                        </div>
+
+                        <!-- Step 1: Info -->
+                        <div id="wizardStep1" class="p-8 md:p-12">
+                            <div class="max-w-xl mx-auto">
+                                <div class="text-center mb-8">
+                                    <div class="inline-flex items-center justify-center w-16 h-16 bg-emerald-50 text-primary rounded-2xl mb-4 rotate-3"><i class="fas fa-file-medical text-3xl -rotate-3"></i></div>
+                                    <h3 class="text-2xl font-bold text-slate-800">ระบุข้อมูลการตรวจสอบ</h3>
+                                    <p class="text-slate-500 mt-2">กรุณาเลือกหอผู้ป่วยและระบุข้อมูลผู้ตรวจให้ครบถ้วน</p>
+                                </div>
+                                <input type="hidden" id="auditEditId" value="">
+                                <div class="space-y-5">
+                                    <div>
+                                        <label class="block text-sm font-bold text-slate-700 mb-2 ml-1">หอผู้ป่วย <span class="text-danger">*</span></label>
+                                        <select id="auditWard" class="w-full p-3.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/50 focus:border-primary transition-colors font-medium text-slate-700"></select>
+                                    </div>
+                                    <div class="grid grid-cols-2 gap-4">
+                                        <div>
+                                            <label class="block text-sm font-bold text-slate-700 mb-2 ml-1">ประจำเดือน <span class="text-danger">*</span></label>
+                                            <input type="month" id="auditMonth" class="w-full p-3.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/50 focus:border-primary transition-colors font-medium text-slate-700">
+                                        </div>
+                                        <div>
+                                            <label class="block text-sm font-bold text-slate-700 mb-2 ml-1">วันที่ตรวจ</label>
+                                            <input type="date" id="auditDate" class="w-full p-3.5 bg-slate-100 border border-slate-200 rounded-xl text-slate-500 font-medium cursor-not-allowed" readonly>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-bold text-slate-700 mb-2 ml-1">ชื่อผู้ตรวจสอบ <span class="text-danger">*</span></label>
+                                        <div class="relative">
+                                            <i class="fas fa-user-edit absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                                            <input type="text" id="auditInspector" class="w-full pl-11 p-3.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/50 focus:border-primary transition-colors font-medium text-slate-700" placeholder="ระบุชื่อ-นามสกุล ผู้ตรวจ...">
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="mt-10 text-right">
+                                    <button onclick="nextStep(2)" class="btn-gradient text-white px-10 py-3.5 rounded-xl font-bold text-lg shadow-lg shadow-emerald-500/20 inline-flex items-center group">
+                                        ถัดไป <i class="fas fa-chevron-right ml-3 transition-transform group-hover:translate-x-1"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Step 2: Data Entry -->
+                        <div id="wizardStep2" class="p-4 md:p-8 hidden">
+                            <div class="flex flex-col md:flex-row md:justify-between md:items-center mb-6 gap-4">
+                                <div>
+                                    <h3 class="text-xl font-bold text-slate-800">บันทึกจำนวนยา <span id="displayAuditWard" class="text-primary bg-emerald-50 px-2 py-1 rounded-lg text-lg"></span></h3>
+                                    <p class="text-xs text-slate-500 mt-1"><i class="fas fa-info-circle text-secondary"></i> ช่องสีเหลือง/แดง จะคำนวณอัตโนมัติ</p>
+                                </div>
+                                <div class="relative w-full md:w-72">
+                                    <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                                    <input type="text" id="searchDrugInput" onkeyup="filterDrugs()" class="w-full pl-11 p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-primary/50 focus:border-primary transition-colors" placeholder="ค้นหาชื่อยา...">
+                                </div>
+                            </div>
+
+                            <!-- Desktop Table View -->
+                            <div class="hidden md:block overflow-x-auto rounded-2xl border border-slate-200 h-[50vh] min-h-[400px] overflow-y-auto shadow-sm">
+                                <table class="w-full text-sm text-left whitespace-nowrap">
+                                    <thead class="bg-slate-100 text-slate-700 sticky top-0 z-10 shadow-sm font-bold">
+                                        <tr>
+                                            <th class="py-4 px-4 text-center">รูป</th>
+                                            <th class="py-4 px-4 min-w-[220px]">ชื่อยา</th>
+                                            <th class="py-4 px-4 text-center w-24">Par</th>
+                                            <th class="py-4 px-4 w-32 text-center text-primary bg-emerald-50/50">นับจริง</th>
+                                            <th class="py-4 px-4 w-28 text-center text-warning bg-amber-50/50">OverStock</th>
+                                            <th class="py-4 px-4 w-28 text-center text-danger bg-red-50/50">จำนวน Exp</th>
+                                            <th class="py-4 px-4 w-40 text-center">วันหมดอายุ</th>
+                                            <th class="py-4 px-4 w-32">สภาพ</th>
+                                            <th class="py-4 px-4">หมายเหตุ</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="auditTableBody" class="divide-y divide-slate-100 bg-white">
+                                        <!-- Rendered via JS -->
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <!-- Mobile Card View -->
+                            <div class="md:hidden space-y-4 h-[60vh] min-h-[400px] overflow-y-auto pb-4" id="auditMobileCards">
+                                <!-- Rendered via JS -->
+                            </div>
+
+                            <div class="mt-8 flex justify-between border-t border-slate-100 pt-6">
+                                <button onclick="prevStep(1)" class="bg-white border-2 border-slate-200 hover:bg-slate-50 text-slate-600 px-6 py-3 rounded-xl font-bold transition-colors inline-flex items-center"><i class="fas fa-chevron-left mr-2"></i> ย้อนกลับ</button>
+                                <button onclick="nextStep(3)" class="btn-gradient text-white px-8 py-3 rounded-xl font-bold shadow-lg shadow-emerald-500/20 inline-flex items-center group">ตรวจสอบสรุปผล <i class="fas fa-clipboard-check ml-2 transition-transform group-hover:scale-110"></i></button>
+                            </div>
+                        </div>
+
+                        <!-- Step 3: Summary -->
+                        <div id="wizardStep3" class="p-6 md:p-10 hidden">
+                            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+                                <!-- Left Col: Summary Stats -->
+                                <div class="lg:col-span-7">
+                                    <h3 class="text-xl font-bold mb-6 text-slate-800 flex items-center"><span class="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center mr-3"><i class="fas fa-file-invoice"></i></span> สรุปผลและแจ้งเตือน</h3>
+                                    
+                                    <div id="summaryAlerts" class="mb-6 space-y-3 max-h-64 overflow-y-auto pr-2 custom-scrollbar">
+                                        <!-- Dynamic Alerts appended here -->
+                                    </div>
+
+                                    <div class="bg-gradient-to-br from-red-50 to-rose-50 p-6 rounded-2xl border border-red-100 mb-6 shadow-sm relative overflow-hidden">
+                                        <i class="fas fa-coins absolute -right-4 -bottom-4 text-6xl text-red-500/10"></i>
+                                        <p class="text-sm text-red-600 font-bold mb-2 tracking-wide uppercase">รวมมูลค่าความเสียหายเบื้องต้น</p>
+                                        <p class="text-4xl font-extrabold text-red-600" id="summaryTotalDamage">฿0.00</p>
+                                        <p class="text-xs text-red-400 mt-2 font-medium">(คำนวณจากยอด Over + ยา Exp + ยาชำรุด)</p>
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-sm font-bold text-slate-700 mb-2 ml-1">ข้อเสนอแนะเพิ่มเติม / หมายเหตุการตรวจ</label>
+                                        <textarea id="auditSuggestion" rows="3" class="w-full p-4 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-primary/50 focus:border-primary transition-colors text-sm" placeholder="พิมพ์ข้อเสนอแนะ หรือเหตุผลที่มียา Over/Exp จำนวนมาก..."></textarea>
+                                    </div>
+                                </div>
+
+                                <!-- Right Col: Signatures -->
+                                <div class="lg:col-span-5">
+                                    <div class="bg-slate-50 p-6 md:p-8 rounded-3xl border border-slate-200 shadow-inner">
+                                        <h3 class="text-lg font-bold mb-6 text-slate-800 flex items-center"><i class="fas fa-signature text-secondary mr-3 text-xl"></i> ลงลายมือชื่อรับรอง</h3>
+                                        
+                                        <div class="mb-8">
+                                            <div class="flex justify-between items-end mb-2">
+                                                <label class="block text-sm font-bold text-slate-700">ผู้ตรวจสอบ <span class="text-danger">*</span></label>
+                                                <button type="button" onclick="sig1.clear()" class="text-[10px] font-bold text-slate-400 hover:text-danger bg-white px-2 py-1 rounded border border-slate-200 transition-colors"><i class="fas fa-eraser mr-1"></i>ล้าง</button>
+                                            </div>
+                                            <canvas id="sigPad1" class="signature-pad shadow-sm"></canvas>
+                                        </div>
+                                        
+                                        <div>
+                                            <div class="flex justify-between items-end mb-2">
+                                                <label class="block text-sm font-bold text-slate-700">หัวหน้าหอผู้ป่วย <span class="text-xs text-slate-400 font-normal">(ไม่บังคับ)</span></label>
+                                                <button type="button" onclick="sig2.clear()" class="text-[10px] font-bold text-slate-400 hover:text-danger bg-white px-2 py-1 rounded border border-slate-200 transition-colors"><i class="fas fa-eraser mr-1"></i>ล้าง</button>
+                                            </div>
+                                            <canvas id="sigPad2" class="signature-pad shadow-sm"></canvas>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="mt-10 flex justify-between border-t border-slate-100 pt-6">
+                                <button onclick="prevStep(2)" class="bg-white border-2 border-slate-200 hover:bg-slate-50 text-slate-600 px-6 py-3 rounded-xl font-bold transition-colors inline-flex items-center"><i class="fas fa-chevron-left mr-2"></i> กลับไปแก้ไขตัวเลข</button>
+                                <button onclick="saveAudit()" class="btn-gradient text-white px-10 py-3.5 rounded-xl font-bold text-lg shadow-lg shadow-emerald-500/30 transition-all flex items-center hover:scale-[1.02]">
+                                    <i class="fas fa-save mr-2 text-xl"></i> บันทึกข้อมูลเข้าระบบ
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 3: History -->
+                <div id="tab-history" class="tab-content hidden fade-in">
+                    <div class="bg-white rounded-3xl p-6 md:p-8 shadow-[0_2px_10px_rgba(0,0,0,0.02)] border border-slate-100">
+                        <div class="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+                            <h2 class="text-2xl font-bold text-slate-800 flex items-center"><i class="fas fa-history text-primary mr-3 bg-emerald-50 p-2 rounded-xl"></i> ประวัติการตรวจสอบ</h2>
+                            <div class="relative w-full md:w-80">
+                                <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                                <input type="text" id="searchHistory" onkeyup="historyTableState.page = 1; renderHistoryTable()" class="w-full pl-11 p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-primary/50 focus:border-primary transition-colors" placeholder="ค้นหา เดือน หรือ หอผู้ป่วย...">
+                            </div>
+                        </div>
+                        <div class="overflow-x-auto rounded-xl border border-slate-200 shadow-sm">
+                            <table class="w-full text-sm text-left whitespace-nowrap">
+                                <thead id="historyTableHead" class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
+                                    <!-- Rendered via JS to support sorting -->
+                                </thead>
+                                <tbody id="historyTableBody" class="divide-y divide-slate-100 bg-white">
+                                    <!-- Rendered via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <!-- Pagination Container History -->
+                        <div id="historyPagination" class="mt-6 flex flex-col sm:flex-row justify-between items-center gap-4 text-sm text-slate-600"></div>
+                    </div>
+                </div>
+
+                <!-- TAB 4: Master DB (Admin) -->
+                <div id="tab-master" class="tab-content hidden fade-in admin-only">
+                    <div class="bg-white rounded-3xl p-6 md:p-8 shadow-[0_2px_10px_rgba(0,0,0,0.02)] border border-slate-100">
+                        <div class="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4">
+                            <h2 class="text-2xl font-bold text-slate-800 flex items-center"><i class="fas fa-database text-primary mr-3 bg-emerald-50 p-2 rounded-xl"></i> ฐานข้อมูลยาหลัก</h2>
+                            <div class="flex gap-3 w-full sm:w-auto">
+                                <div class="relative w-full sm:w-64">
+                                    <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                                    <input type="text" id="searchDrugMaster" onkeyup="drugTableState.page = 1; renderDrugTable()" class="w-full pl-11 p-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-primary/50 focus:border-primary transition-colors" placeholder="ค้นหาชื่อยา/หอผู้ป่วย...">
+                                </div>
+                                <button onclick="openDrugModal()" class="btn-gradient text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow-md shadow-emerald-500/20 inline-flex items-center hover:scale-105 transition-transform whitespace-nowrap"><i class="fas fa-plus mr-2"></i> เพิ่ม</button>
+                            </div>
+                        </div>
+                        <div class="overflow-x-auto rounded-xl border border-slate-200 h-[60vh] min-h-[400px] overflow-y-auto shadow-sm">
+                            <table class="w-full text-sm text-left whitespace-nowrap">
+                                <thead id="drugTableHead" class="bg-slate-50 text-slate-600 sticky top-0 shadow-sm font-bold z-10">
+                                    <!-- Rendered via JS to support sorting -->
+                                </thead>
+                                <tbody id="drugTableBody" class="divide-y divide-slate-100 bg-white">
+                                    <!-- Rendered via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                        <!-- Pagination Container Master DB -->
+                        <div id="drugPagination" class="mt-6 flex flex-col sm:flex-row justify-between items-center gap-4 text-sm text-slate-600"></div>
+                    </div>
+                </div>
+
+                <!-- TAB 5: Settings (Admin) -->
+                <div id="tab-settings" class="tab-content hidden fade-in admin-only">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
+                        <!-- Users -->
+                        <div class="bg-white rounded-3xl p-6 shadow-[0_2px_10px_rgba(0,0,0,0.02)] border border-slate-100">
+                            <h3 class="font-bold text-lg mb-6 flex justify-between items-center text-slate-800 border-b border-slate-100 pb-4">
+                                <span><i class="fas fa-users-cog text-primary mr-2"></i> ผู้ใช้งาน</span>
+                                <button onclick="openManageModal('user')" class="text-primary bg-emerald-50 hover:bg-emerald-100 w-8 h-8 rounded-lg flex items-center justify-center transition-colors"><i class="fas fa-plus"></i></button>
+                            </h3>
+                            <ul id="userList" class="space-y-3 text-sm divide-y divide-slate-50"></ul>
+                        </div>
+                        <!-- Wards -->
+                        <div class="bg-white rounded-3xl p-6 shadow-[0_2px_10px_rgba(0,0,0,0.02)] border border-slate-100">
+                            <h3 class="font-bold text-lg mb-6 flex justify-between items-center text-slate-800 border-b border-slate-100 pb-4">
+                                <span><i class="fas fa-hospital text-secondary mr-2"></i> หอผู้ป่วย</span>
+                                <button onclick="openManageModal('ward')" class="text-secondary bg-teal-50 hover:bg-teal-100 w-8 h-8 rounded-lg flex items-center justify-center transition-colors"><i class="fas fa-plus"></i></button>
+                            </h3>
+                            <ul id="wardList" class="space-y-3 text-sm divide-y divide-slate-50"></ul>
+                        </div>
+                        <!-- Classes -->
+                        <div class="bg-white rounded-3xl p-6 shadow-[0_2px_10px_rgba(0,0,0,0.02)] border border-slate-100">
+                            <h3 class="font-bold text-lg mb-6 flex justify-between items-center text-slate-800 border-b border-slate-100 pb-4">
+                                <span><i class="fas fa-tags text-indigo-500 mr-2"></i> หมวดหมู่ยา</span>
+                                <button onclick="openManageModal('class')" class="text-indigo-500 bg-indigo-50 hover:bg-indigo-100 w-8 h-8 rounded-lg flex items-center justify-center transition-colors"><i class="fas fa-plus"></i></button>
+                            </h3>
+                            <ul id="classList" class="space-y-3 text-sm divide-y divide-slate-50"></ul>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+            
+            <!-- Footer -->
+            <footer class="bg-white/80 backdrop-blur-md border-t border-slate-100 text-center py-4 text-[11px] font-medium text-slate-400 absolute bottom-0 w-full z-20">
+                พัฒนาโดย <span class="text-primary">ภก. ธนพล แสงทับทิม</span> | กลุ่มงานเภสัชกรรม โรงพยาบาลสมเด็จพระพุทธเลิศหล้า
+            </footer>
+        </main>
+    </div>
+
+    <!-- Modals -->
+    <!-- Image Preview Modal -->
+    <div id="imageModal" class="fixed inset-0 bg-slate-900/90 z-[100] hidden items-center justify-center fade-in p-4 backdrop-blur-sm">
+        <div class="relative bg-white rounded-3xl max-w-2xl w-full p-2 shadow-2xl">
+            <button onclick="closeModal('imageModal')" class="absolute -top-5 -right-5 bg-white text-slate-800 hover:text-danger w-10 h-10 rounded-full shadow-lg flex items-center justify-center text-xl transition-colors z-10"><i class="fas fa-times"></i></button>
+            <div class="bg-slate-50 rounded-2xl overflow-hidden p-2">
+                <img id="previewImg" src="" class="w-full h-auto max-h-[75vh] object-contain rounded-xl" referrerpolicy="no-referrer">
+            </div>
+        </div>
+    </div>
+
+    <!-- Drug Form Modal (Admin) -->
+    <div id="drugModal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center fade-in p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-[2rem] max-w-2xl w-full p-8 shadow-2xl overflow-y-auto max-h-[90vh]">
+            <div class="flex items-center mb-6 border-b border-slate-100 pb-4">
+                <div class="w-10 h-10 bg-emerald-50 text-primary rounded-xl flex items-center justify-center mr-3 text-xl"><i class="fas fa-pills"></i></div>
+                <h2 class="text-2xl font-bold text-slate-800" id="drugModalTitle">เพิ่มรายการยา</h2>
+            </div>
+            <form id="drugForm" onsubmit="saveDrug(event)">
+                <input type="hidden" id="drugId">
+                <input type="hidden" id="drugImageUrl">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div><label class="block text-sm font-bold text-slate-700 mb-1.5 ml-1">หอผู้ป่วย</label><select id="drugWard" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:border-primary focus:bg-white" required></select></div>
+                    <div><label class="block text-sm font-bold text-slate-700 mb-1.5 ml-1">หมวดหมู่</label><select id="drugClass" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:border-primary focus:bg-white" required></select></div>
+                    <div class="md:col-span-2"><label class="block text-sm font-bold text-slate-700 mb-1.5 ml-1">ชื่อยา</label><input type="text" id="drugName" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:border-primary focus:bg-white" required></div>
+                    <div><label class="block text-sm font-bold text-slate-700 mb-1.5 ml-1">Par Level</label><input type="number" id="drugPar" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:border-primary focus:bg-white" required></div>
+                    <div><label class="block text-sm font-bold text-slate-700 mb-1.5 ml-1">ราคาต่อหน่วย (บาท)</label><input type="number" step="0.01" id="drugPrice" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:border-primary focus:bg-white" required></div>
+                    <div><label class="block text-sm font-bold text-slate-700 mb-1.5 ml-1">วันหมดอายุระบบ (ไม่บังคับ)</label><input type="date" id="drugExp" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:border-primary focus:bg-white text-slate-500"></div>
+                    <div><label class="block text-sm font-bold text-slate-700 mb-1.5 ml-1">หมายเหตุ</label><input type="text" id="drugRemark" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:border-primary focus:bg-white"></div>
+                    <div class="md:col-span-2">
+                        <label class="block text-sm font-bold text-slate-700 mb-1.5 ml-1">รูปภาพอ้างอิง</label>
+                        <div class="border-2 border-dashed border-slate-300 rounded-xl p-4 text-center hover:border-primary transition-colors bg-slate-50">
+                            <input type="file" id="drugImageFile" accept="image/*" class="w-full text-sm text-slate-500 file:mr-4 file:py-2.5 file:px-6 file:rounded-full file:border-0 file:text-sm file:font-bold file:bg-primary file:text-white hover:file:bg-emerald-600 file:cursor-pointer file:transition-colors cursor-pointer">
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-8 flex justify-end gap-3 pt-4 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('drugModal')" class="px-6 py-3 bg-white border border-slate-300 text-slate-700 font-bold rounded-xl hover:bg-slate-50 transition-colors">ยกเลิก</button>
+                    <button type="submit" class="btn-gradient text-white px-8 py-3 font-bold rounded-xl shadow-lg shadow-emerald-500/20"><i class="fas fa-save mr-2"></i> บันทึกข้อมูล</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- View Audit Details Modal (รายงาน) -->
+    <div id="viewAuditModal" class="fixed inset-0 bg-slate-900/60 z-[60] hidden items-center justify-center fade-in p-4 overflow-y-auto backdrop-blur-sm">
+        <div class="bg-white rounded-[2rem] max-w-4xl w-full p-8 md:p-12 shadow-2xl my-8 relative max-h-[90vh] overflow-y-auto">
+            <button onclick="closeModal('viewAuditModal')" class="absolute top-6 right-6 w-10 h-10 flex items-center justify-center bg-slate-100 text-slate-500 rounded-full hover:bg-red-50 hover:text-danger text-xl transition-colors"><i class="fas fa-times"></i></button>
+
+            <!-- Report Content Area -->
+            <div id="printReportArea" class="bg-white">
+                <!-- Header -->
+                <div class="text-center mb-10 border-b border-slate-100 pb-8">
+                    <div class="inline-block bg-emerald-50 text-primary p-3 rounded-2xl mb-4"><i class="fas fa-file-medical-alt text-4xl"></i></div>
+                    <h2 class="text-3xl font-bold text-slate-800 mb-2 tracking-tight" id="viewReportTitle">รายงานยา Stock ward หอผู้ป่วย ...</h2>
+                    <p class="text-slate-500 font-medium text-lg" id="viewReportMonth">ประจำเดือน ...</p>
+                </div>
+
+                <!-- Table -->
+                <div class="overflow-x-auto mb-10 rounded-2xl border border-slate-200 shadow-sm">
+                    <table class="w-full text-sm text-center border-collapse">
+                        <thead class="bg-slate-50 border-b border-slate-200 text-slate-700 font-bold">
+                            <tr>
+                                <th class="py-4 px-5 text-left border-r border-slate-200 w-1/4">ชื่อยา</th>
+                                <th class="py-4 px-5 border-r border-slate-200">Par Level</th>
+                                <th class="py-4 px-5 border-r border-slate-200 text-primary">นับจริง</th>
+                                <th class="py-4 px-5 border-r border-slate-200 text-warning">Over</th>
+                                <th class="py-4 px-5 border-r border-slate-200 text-danger">Exp</th>
+                                <th class="py-4 px-5 border-r border-slate-200">วันหมดอายุ</th>
+                                <th class="py-4 px-5">หมายเหตุ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="viewReportTableBody" class="divide-y divide-slate-100 text-slate-600 font-medium">
+                            <!-- Rendered via JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Summary Box -->
+                <div class="bg-gradient-to-r from-slate-50 to-white rounded-3xl p-8 flex flex-col sm:flex-row justify-end gap-10 sm:gap-20 mb-12 border border-slate-200 shadow-sm relative overflow-hidden">
+                    <div class="absolute left-0 top-0 h-full w-2 bg-gradient-to-b from-warning to-danger"></div>
+                    <div class="text-right">
+                        <div class="text-slate-400 text-xs font-bold uppercase tracking-widest mb-1">มูลค่า Over Stock รวม</div>
+                        <div class="text-4xl font-extrabold text-warning drop-shadow-sm" id="viewOverTotal">฿0</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-slate-400 text-xs font-bold uppercase tracking-widest mb-1">มูลค่ายา Exp รวม</div>
+                        <div class="text-4xl font-extrabold text-danger drop-shadow-sm" id="viewExpTotal">฿0</div>
+                    </div>
+                </div>
+
+                <!-- Signatures -->
+                <div class="grid grid-cols-2 gap-10 text-center mt-10">
+                    <div class="bg-slate-50/50 p-6 rounded-3xl border border-slate-100">
+                        <p class="font-bold text-slate-700 mb-6 flex items-center justify-center"><i class="fas fa-pen-nib mr-2 text-slate-400"></i> ผู้ตรวจสอบ</p>
+                        <div class="h-24 flex items-center justify-center mb-4">
+                            <img id="viewSig1" src="" class="max-h-full object-contain hidden filter contrast-125">
+                        </div>
+                        <div class="border-t-2 border-dashed border-slate-300 w-56 mx-auto pt-3">
+                            <p class="text-slate-800 font-bold mt-1" id="viewInspectorName">(...)</p>
+                        </div>
+                    </div>
+                    <div class="bg-slate-50/50 p-6 rounded-3xl border border-slate-100">
+                        <p class="font-bold text-slate-700 mb-6 flex items-center justify-center"><i class="fas fa-user-tie mr-2 text-slate-400"></i> หัวหน้าหอผู้ป่วย</p>
+                        <div class="h-24 flex items-center justify-center mb-4">
+                            <img id="viewSig2" src="" class="max-h-full object-contain hidden filter contrast-125">
+                        </div>
+                        <div class="border-t-2 border-dashed border-slate-300 w-56 mx-auto pt-3">
+                            <p class="text-slate-400 mt-1">(................................................)</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="mt-12 text-center flex justify-center gap-4">
+                <button onclick="closeModal('viewAuditModal')" class="px-8 py-3.5 bg-slate-100 text-slate-700 rounded-xl hover:bg-slate-200 transition-colors font-bold">ปิดหน้าต่าง</button>
+                <button onclick="printReport()" class="bg-slate-800 hover:bg-slate-900 text-white px-10 py-3.5 rounded-xl transition-all font-bold shadow-lg shadow-slate-900/20 hover:-translate-y-1"><i class="fas fa-print mr-2"></i> พิมพ์รายงาน PDF</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Generic Manage Modal (User/Ward/Class) -->
+    <div id="manageModal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center fade-in p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-[2rem] max-w-sm w-full p-8 shadow-2xl relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-primary to-secondary"></div>
+            <h2 class="text-2xl font-bold text-slate-800 mb-6 mt-2" id="manageModalTitle">จัดการ</h2>
+            <form id="manageForm" onsubmit="saveGenericRecord(event)">
+                <input type="hidden" id="manageType">
+                <input type="hidden" id="manageId">
+                <div id="manageFields" class="space-y-4"></div>
+                <div class="mt-8 flex justify-end gap-3 pt-4 border-t border-slate-100">
+                    <button type="button" onclick="closeModal('manageModal')" class="px-5 py-2.5 bg-white border border-slate-300 text-slate-700 font-bold rounded-xl hover:bg-slate-50 transition-colors">ยกเลิก</button>
+                    <button type="submit" class="btn-gradient text-white px-6 py-2.5 font-bold rounded-xl shadow-md shadow-emerald-500/20">บันทึก</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- JS Logic -->
+    <script>
+        // ==========================================
+        // CONFIGURATION
+        // ==========================================
+        const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyQlVvvhkZwNH1ctP-gOgYXJ4DCo1NcmNZzUN0fiiDZuezq5Jd5hATuaHWhIU1IgAbI/exec'; 
+
+        // State Variables
+        let state = {
+            currentUser: null,
+            users: [], wards: [], classes: [], drugs: [], audits: [],
+            currentAuditDrugs: []
+        };
+
+        // Table Pagination & Sorting States
+        let historyTableState = { page: 1, rowsPerPage: '20', sortBy: 'timestamp', sortDesc: true };
+        let drugTableState = { page: 1, rowsPerPage: '20', sortBy: 'name', sortDesc: false };
+
+        let sig1, sig2;
+        let myCharts = {};
+
+        // ==========================================
+        // INITIALIZATION
+        // ==========================================
+        // เปลี่ยนมาใช้ DOMContentLoaded แทน window.onload เพื่อให้เว็บไม่ต้องรอโหลดไอคอนและสคริปต์เสริมจนเสร็จ
+        document.addEventListener('DOMContentLoaded', async () => {
+            initSignatures();
+            document.getElementById('auditDate').valueAsDate = new Date();
+            updateHeaderDate();
+            
+            await fetchInitialData();
+            
+            // Check Session
+            const sessionUser = sessionStorage.getItem('ws_user');
+            if (sessionUser) {
+                state.currentUser = JSON.parse(sessionUser);
+                setupUIAfterLogin();
+            }
+        });
+
+        function updateHeaderDate() {
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            document.getElementById('headerDate').innerText = new Date().toLocaleDateString('th-TH', options);
+        }
+
+        function initSignatures() {
+            sig1 = new SignaturePad(document.getElementById('sigPad1'), { penColor: "rgb(30, 41, 59)" });
+            sig2 = new SignaturePad(document.getElementById('sigPad2'), { penColor: "rgb(30, 41, 59)" });
+        }
+
+        // ==========================================
+        // API & FETCH LOGIC
+        // ==========================================
+        async function gasRequest(payload, loadingMsg = 'กำลังประมวลผล...') {
+            if (loadingMsg) showLoading(loadingMsg);
+            
+            // 1. ถ้าทำงานอยู่บน Google Apps Script โดยตรง ให้ใช้ API ภายใน
+            if (typeof google !== 'undefined' && google.script && google.script.run) {
+                return new Promise((resolve) => {
+                    const runner = google.script.run
+                        .withSuccessHandler((res) => { if (loadingMsg) hideLoading(); resolve(res); })
+                        .withFailureHandler((err) => { 
+                            if (loadingMsg) hideLoading(); 
+                            Swal.fire({title: 'ข้อผิดพลาด', text: err.message || 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้', icon: 'error', confirmButtonColor: '#10b981'});
+                            console.error(err); 
+                            resolve(null); 
+                        });
+
+                    if (payload.action === 'getInitialData') runner.getInitialData();
+                    else if (payload.action === 'saveRecord') runner.saveRecord(payload.table, payload.data);
+                    else if (payload.action === 'deleteRecord') runner.deleteRecord(payload.table, payload.id);
+                    else if (payload.action === 'uploadImage') runner.uploadImageToDrive(payload.filename, payload.mimeType, payload.base64);
+                    else runner.getInitialData(); 
+                });
+            }
+
+            // 2. ถ้าทำงานบนหน้าเว็บภายนอก ให้ส่งผ่าน Fetch API ปกติ
+            try {
+                const response = await fetch(SCRIPT_URL, {
+                    method: 'POST',
+                    body: JSON.stringify(payload),
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' }
+                });
+                const result = await response.json();
+                if (loadingMsg) hideLoading();
+                if (result.status === 'error') throw new Error(result.message);
+                return result.data;
+            } catch (error) {
+                if (loadingMsg) hideLoading();
+                Swal.fire({
+                    title: 'ข้อผิดพลาด', 
+                    text: error.message || 'ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้', 
+                    icon: 'error',
+                    confirmButtonColor: '#10b981'
+                });
+                console.error(error);
+                return null;
+            }
+        }
+
+        // อัปเดตข้อมูล State และบันทึกลง Cache
+        function updateStateWithData(data) {
+            state.users = data.users || [];
+            state.wards = data.wards || [];
+            state.classes = data.classes || [];
+            state.drugs = data.drugs || [];
+            state.audits = data.audits || [];
+            
+            const userSelect = document.getElementById('loginUser');
+            if (userSelect) {
+                const currentVal = userSelect.value;
+                userSelect.innerHTML = '<option value="">-- เลือกหอผู้ป่วย / ชื่อผู้ใช้ --</option>';
+                state.users.forEach(u => {
+                    userSelect.innerHTML += `<option value="${u.username}">${u.ward} (${u.username})</option>`;
+                });
+                if(currentVal) userSelect.value = currentVal;
+            }
+        }
+
+        // ฟังก์ชันช่วยอัปเดต Cache เพื่อไม่ให้ข้อมูลหายตอนรีโหลดใหม่ทันที
+        function updateCache() {
+            const cacheData = { users: state.users, wards: state.wards, classes: state.classes, drugs: state.drugs, audits: state.audits };
+            localStorage.setItem('ws_cached_data', JSON.stringify(cacheData));
+        }
+
+        async function fetchInitialData() {
+            const cached = localStorage.getItem('ws_cached_data');
+            let showLoader = true;
+            
+            // อ่านจาก Local Cache ของเครื่องก่อน (ไวแสง)
+            if (cached) {
+                try {
+                    const data = JSON.parse(cached);
+                    updateStateWithData(data);
+                    showLoader = false; // ซ่อนวงกลมโหลด เพราะมีข้อมูลเก่าพร้อมใช้แล้ว
+                } catch(e) {}
+            }
+
+            // Background Sync: ดึงข้อมูลล่าสุดจากเซิร์ฟเวอร์แบบเงียบๆ
+            const data = await gasRequest({ action: 'getInitialData' }, showLoader ? 'กำลังซิงค์ฐานข้อมูล...' : null);
+            if (data) {
+                localStorage.setItem('ws_cached_data', JSON.stringify(data));
+                updateStateWithData(data);
+                
+                // ถ้าระบบเปิดอยู่แล้ว ให้รีเฟรชหน้าจอที่เปิดอยู่ให้เป็นปัจจุบัน (เงียบๆ)
+                if (!showLoader && state.currentUser) {
+                    populateSelect('drugWard', state.wards.map(w=>w.name));
+                    populateSelect('drugClass', state.classes.map(c=>c.name));
+                    if (state.currentUser.role === 'admin') {
+                        populateSelect('auditWard', state.wards.map(w=>w.name));
+                    } else {
+                        populateSelect('auditWard', [state.currentUser.ward]);
+                    }
+                    
+                    const activeNav = document.querySelector('.nav-btn.bg-emerald-50');
+                    if (activeNav) {
+                        const tabId = activeNav.id.replace('nav-', '');
+                        if(tabId === 'dashboard') renderDashboard();
+                        if(tabId === 'history') renderHistoryTable();
+                        if(tabId === 'master') renderDrugTable();
+                        if(tabId === 'settings') renderSettings();
+                    }
+                }
+            }
+        }
+
+        // ==========================================
+        // AUTHENTICATION
+        // ==========================================
+        function handleLogin(e) {
+            e.preventDefault();
+            const uname = document.getElementById('loginUser').value;
+            const pass = document.getElementById('loginPass').value;
+            
+            const user = state.users.find(u => u.username === uname && String(u.password) === pass);
+            if (user) {
+                state.currentUser = user;
+                sessionStorage.setItem('ws_user', JSON.stringify(user));
+                setupUIAfterLogin();
+            } else {
+                Swal.fire({title: 'เข้าสู่ระบบล้มเหลว', text: 'รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง', icon: 'error', confirmButtonColor: '#10b981', confirmButtonText: 'ตกลง'});
+            }
+        }
+
+        function setupUIAfterLogin() {
+            document.getElementById('loginScreen').classList.add('hidden');
+            document.getElementById('mainLayout').classList.remove('hidden');
+            
+            document.getElementById('displayUsername').innerText = state.currentUser.username;
+            document.getElementById('displayUsernameMobile').innerText = state.currentUser.username;
+            document.getElementById('displayWard').innerText = state.currentUser.ward;
+
+            const adminNavs = document.getElementById('adminNavs');
+            const adminTabs = document.querySelectorAll('.admin-only');
+            
+            if (state.currentUser.role === 'admin') {
+                adminNavs.style.display = ''; 
+                adminTabs.forEach(el => el.classList.remove('hidden'));
+                populateSelect('auditWard', state.wards.map(w=>w.name));
+            } else {
+                adminNavs.style.display = 'none'; 
+                adminTabs.forEach(el => el.classList.add('hidden'));
+                populateSelect('auditWard', [state.currentUser.ward]);
+            }
+
+            populateSelect('drugWard', state.wards.map(w=>w.name));
+            populateSelect('drugClass', state.classes.map(c=>c.name));
+
+            switchTab('dashboard');
+        }
+
+        function logout() {
+            Swal.fire({
+                title: 'ออกจากระบบ?', 
+                text: 'คุณต้องการออกจากระบบใช่หรือไม่', 
+                icon: 'question',
+                showCancelButton: true, 
+                confirmButtonColor: '#ef4444', 
+                cancelButtonColor: '#e2e8f0',
+                cancelButtonText: '<span style="color:#475569 font-weight:bold">ยกเลิก</span>',
+                confirmButtonText: 'ออกจากระบบ'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    sessionStorage.removeItem('ws_user');
+                    state.currentUser = null;
+                    document.getElementById('loginForm').reset();
+                    document.getElementById('mainLayout').classList.add('hidden');
+                    document.getElementById('loginScreen').classList.remove('hidden');
+                }
+            });
+        }
+
+        // ==========================================
+        // UI & NAVIGATION
+        // ==========================================
+        function switchTab(tabId) {
+            if (state.currentUser && state.currentUser.role !== 'admin' && (tabId === 'master' || tabId === 'settings')) { return; }
+
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById('tab-' + tabId).classList.remove('hidden');
+            
+            document.querySelectorAll('.nav-btn').forEach(el => {
+                el.classList.remove('bg-emerald-50', 'text-primary');
+                el.classList.add('text-slate-500');
+            });
+            document.getElementById('nav-' + tabId).classList.add('bg-emerald-50', 'text-primary');
+            document.getElementById('nav-' + tabId).classList.remove('text-slate-500');
+
+            const titles = { dashboard: 'ภาพรวมระบบ', audit: 'ตรวจสอบคลังยา', history: 'ประวัติการตรวจสอบ', master: 'ฐานข้อมูลยาหลัก', settings: 'ตั้งค่าระบบ' };
+            document.getElementById('headerTitle').innerText = titles[tabId];
+
+            if(tabId === 'dashboard') renderDashboard();
+            if(tabId === 'history') renderHistoryTable();
+            if(tabId === 'master') renderDrugTable();
+            if(tabId === 'settings') renderSettings();
+        }
+
+        function showLoading(text) {
+            document.getElementById('loadingText').innerText = text;
+            const overlay = document.getElementById('loadingOverlay');
+            overlay.classList.remove('hidden');
+            setTimeout(() => overlay.classList.add('opacity-100'), 10);
+        }
+        function hideLoading() {
+            const overlay = document.getElementById('loadingOverlay');
+            overlay.classList.remove('opacity-100');
+            setTimeout(() => overlay.classList.add('hidden'), 300);
+        }
+        function openModal(id) { 
+            document.getElementById(id).classList.remove('hidden'); 
+            document.getElementById(id).style.display = 'flex'; 
+        }
+        function closeModal(id) { 
+            document.getElementById(id).classList.add('hidden'); 
+            document.getElementById(id).style.display = ''; 
+        }
+        function populateSelect(id, array) {
+            const el = document.getElementById(id);
+            if(!el) return;
+            el.innerHTML = '';
+            array.forEach(val => { el.innerHTML += `<option value="${val}">${val}</option>`; });
+        }
+        function toggleSidebar() { document.getElementById('sidebar').classList.toggle('collapsed'); }
+
+        // ==========================================
+        // DASHBOARD LOGIC
+        // ==========================================
+        function renderDashboard() {
+            let filteredAudits = state.audits;
+            let filteredDrugs = state.drugs;
+            if (state.currentUser.role !== 'admin') {
+                filteredAudits = state.audits.filter(a => a.ward === state.currentUser.ward);
+                filteredDrugs = state.drugs.filter(d => d.ward === state.currentUser.ward);
+            }
+
+            let latestAudits = {};
+            filteredAudits.forEach(a => {
+                if(!latestAudits[a.ward] || new Date(a.timestamp) > new Date(latestAudits[a.ward].timestamp)) {
+                    latestAudits[a.ward] = a;
+                }
+            });
+
+            let totalOverValue = 0, totalExpValue = 0, totalItems = filteredDrugs.length;
+            let nearExpItems = [];
+            let wardStats = {}; 
+            let classStats = {}; 
+
+            filteredDrugs.forEach(d => { classStats[d.class] = (classStats[d.class] || 0) + 1; });
+
+            Object.values(latestAudits).forEach(audit => {
+                let details = parseDetails(audit.details);
+                wardStats[audit.ward] = { over: 0, exp: 0 };
+                
+                details.forEach(item => {
+                    const price = Number(item.price) || 0;
+                    const overVal = (Number(item.overStock) || 0) * price;
+                    const expVal = (Number(item.expCount) || 0) * price;
+                    
+                    totalOverValue += overVal;
+                    totalExpValue += expVal;
+                    wardStats[audit.ward].over += overVal;
+                    wardStats[audit.ward].exp += expVal;
+
+                    if(item.expDate) {
+                        const parts = item.expDate.split('/');
+                        if(parts.length===3) {
+                            const expD = new Date(parts[2], parts[1]-1, parts[0]);
+                            const today = new Date();
+                            const diffMo = (expD.getFullYear() - today.getFullYear())*12 + (expD.getMonth() - today.getMonth());
+                            if(diffMo >= 0 && diffMo <= 6) { nearExpItems.push({...item, ward: audit.ward, diffMo}); }
+                        }
+                    }
+                });
+            });
+
+            document.getElementById('kpiTotalItems').innerText = totalItems.toLocaleString();
+            document.getElementById('kpiOverValue').innerText = '฿' + totalOverValue.toLocaleString(undefined, {minimumFractionDigits:0});
+            document.getElementById('kpiExpValue').innerText = '฿' + totalExpValue.toLocaleString(undefined, {minimumFractionDigits:0});
+            document.getElementById('kpiNearExp').innerText = nearExpItems.length.toLocaleString();
+
+            renderCharts(wardStats, classStats);
+
+            const alertTbody = document.getElementById('alertTableBody');
+            alertTbody.innerHTML = '';
+            
+            let allAlerts = [];
+            Object.values(latestAudits).forEach(audit => {
+                let details = parseDetails(audit.details);
+                details.forEach(item => {
+                    if(!item.expDate) return;
+                    const parts = item.expDate.split('/');
+                    if(parts.length!==3) return;
+                    const expD = new Date(parts[2], parts[1]-1, parts[0]);
+                    const diffMo = (expD.getFullYear() - new Date().getFullYear())*12 + (expD.getMonth() - new Date().getMonth());
+                    if(diffMo <= 8) { allAlerts.push({...item, ward: audit.ward, diffMo, isExp: diffMo < 0}); }
+                });
+            });
+
+            let criticalAlerts = allAlerts.filter(a => a.diffMo <= 3).sort((a,b) => a.diffMo - b.diffMo);
+            let warningAlerts = allAlerts.filter(a => a.diffMo > 3 && a.diffMo <= 8).sort((a,b) => a.diffMo - b.diffMo);
+
+            const generateAlertRow = (a) => {
+                let statusHtml = a.isExp ? `<span class="bg-red-100 text-red-700 px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm inline-flex items-center"><i class="fas fa-times-circle mr-1"></i> หมดอายุแล้ว</span>` :
+                                 (a.diffMo <= 3 ? `<span class="bg-red-100 text-red-700 px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm inline-flex items-center"><i class="fas fa-exclamation-triangle mr-1"></i> วิกฤต (<3ด.)</span>` : 
+                                 `<span class="bg-orange-100 text-orange-700 px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm inline-flex items-center"><i class="fas fa-info-circle mr-1"></i> เตือน (<8ด.)</span>`);
+                return `
+                    <tr class="hover:bg-slate-50 border-b border-slate-100 transition-colors">
+                        <td class="py-3 px-5 font-medium text-slate-700">${a.ward}</td>
+                        <td class="py-3 px-5 font-bold text-slate-800">${a.name}</td>
+                        <td class="py-3 px-5 text-center font-semibold ${a.diffMo <= 3 ? 'text-red-600' : 'text-slate-600'}">${a.expDate}</td>
+                        <td class="py-3 px-5 text-center">${statusHtml}</td>
+                    </tr>
+                `;
+            };
+
+            if (criticalAlerts.length === 0 && warningAlerts.length === 0) {
+                alertTbody.innerHTML = '<tr><td colspan="4" class="text-center py-12 text-slate-400"><div class="inline-flex w-16 h-16 bg-slate-50 rounded-full items-center justify-center mb-4"><i class="fas fa-check-circle text-4xl text-emerald-200"></i></div><br><span class="font-medium">ไม่มีการแจ้งเตือนยาหมดอายุ หรือใกล้หมดอายุ</span></td></tr>';
+            } else {
+                if (criticalAlerts.length > 0) {
+                    alertTbody.innerHTML += `<tr class="bg-red-50/50"><td colspan="4" class="py-3 px-5 font-bold text-red-700 text-xs tracking-wider uppercase"><i class="fas fa-radiation text-red-500 mr-2"></i> วิกฤต / หมดอายุ (ภายใน 3 เดือน)</td></tr>`;
+                    criticalAlerts.forEach(a => { alertTbody.innerHTML += generateAlertRow(a); });
+                }
+                if (warningAlerts.length > 0) {
+                    alertTbody.innerHTML += `<tr class="bg-orange-50/50"><td colspan="4" class="py-3 px-5 font-bold text-orange-700 text-xs tracking-wider uppercase"><i class="fas fa-eye text-orange-500 mr-2"></i> เฝ้าระวัง (ภายใน 8 เดือน)</td></tr>`;
+                    warningAlerts.forEach(a => { alertTbody.innerHTML += generateAlertRow(a); });
+                }
+            }
+        }
+
+        function renderCharts(wardStats, classStats) {
+            if(myCharts.bar) myCharts.bar.destroy();
+            if(myCharts.pie) myCharts.pie.destroy();
+
+            Chart.defaults.font.family = "'Sarabun', sans-serif";
+            Chart.defaults.color = '#64748b';
+
+            const labels = Object.keys(wardStats);
+            const dataOver = labels.map(l => wardStats[l].over);
+            const dataExp = labels.map(l => wardStats[l].exp);
+
+            myCharts.bar = new Chart(document.getElementById('barChart'), {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        { label: 'มูลค่า Over Stock', data: dataOver, backgroundColor: '#f59e0b', borderRadius: 6, barPercentage: 0.6 },
+                        { label: 'มูลค่า Expired', data: dataExp, backgroundColor: '#ef4444', borderRadius: 6, barPercentage: 0.6 }
+                    ]
+                },
+                options: { 
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { legend: { position: 'top', align: 'end', labels: { usePointStyle: true, boxWidth: 8 } } },
+                    scales: { y: { border: {dash: [4, 4]}, grid: {color: '#f1f5f9'} }, x: { grid: {display: false} } }
+                }
+            });
+
+            myCharts.pie = new Chart(document.getElementById('doughnutChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(classStats),
+                    datasets: [{
+                        data: Object.values(classStats),
+                        backgroundColor: ['#10b981', '#14b8a6', '#0ea5e9', '#6366f1', '#f59e0b', '#ec4899', '#94a3b8'],
+                        borderWidth: 2, borderColor: '#ffffff'
+                    }]
+                },
+                options: { 
+                    responsive: true, maintainAspectRatio: false, 
+                    plugins: { legend: { position: 'right', labels: { usePointStyle: true, boxWidth: 8, padding: 20 } } },
+                    cutout: '70%'
+                }
+            });
+        }
+
+        // ==========================================
+        // AUDIT WIZARD LOGIC
+        // ==========================================
+        function nextStep(step) {
+            if(step === 2) {
+                if(!document.getElementById('auditMonth').value || !document.getElementById('auditInspector').value) {
+                    return Swal.fire({title: 'ข้อมูลไม่ครบถ้วน', text: 'กรุณาระบุประจำเดือนและชื่อผู้ตรวจให้ครบถ้วน', icon: 'warning', confirmButtonColor: '#10b981'});
+                }
+                loadAuditDataForStep2();
+            }
+            if(step === 3) { calculateSummaryStep3(); }
+            showWizardStep(step);
+        }
+        function prevStep(step) { showWizardStep(step); }
+
+        function showWizardStep(step) {
+            [1,2,3].forEach(s => {
+                document.getElementById(`wizardStep${s}`).classList.add('hidden');
+                let circle = document.getElementById(`step${s}Circle`);
+                let text = document.getElementById(`step${s}Text`);
+                if(s <= step) {
+                    if(circle) {
+                        circle.classList.replace('bg-slate-200', 'bg-primary');
+                        circle.classList.replace('text-slate-500', 'text-white');
+                        circle.classList.add('shadow-emerald-200');
+                    }
+                    if(text) { text.classList.replace('text-slate-400', 'text-primary'); text.classList.remove('opacity-60'); }
+                } else {
+                    if(circle) {
+                        circle.classList.replace('bg-primary', 'bg-slate-200');
+                        circle.classList.replace('text-white', 'text-slate-500');
+                        circle.classList.remove('shadow-emerald-200');
+                    }
+                    if(text) { text.classList.replace('text-primary', 'text-slate-400'); text.classList.add('opacity-60'); }
+                }
+            });
+            document.getElementById(`wizardStep${step}`).classList.remove('hidden');
+            document.getElementById('wizardProgressLine').style.width = step===1 ? '0%' : step===2 ? '50%' : '100%';
+        }
+
+        function loadAuditDataForStep2() {
+            const ward = document.getElementById('auditWard').value;
+            document.getElementById('displayAuditWard').innerText = `${ward}`;
+            
+            const editId = document.getElementById('auditEditId').value;
+            let savedDetails = [];
+            if (editId) {
+                const existing = state.audits.find(a => a.id === editId);
+                if(existing) savedDetails = parseDetails(existing.details);
+            } else {
+                let latestAudit = null;
+                state.audits.forEach(a => {
+                    if (a.ward === ward) {
+                        if (!latestAudit || new Date(a.timestamp) > new Date(latestAudit.timestamp)) { latestAudit = a; }
+                    }
+                });
+                if (latestAudit) { savedDetails = parseDetails(latestAudit.details); }
+            }
+
+            let wardDrugs = state.drugs.filter(d => d.ward === ward || d.ward === 'ทั้งหมด');
+            
+            state.currentAuditDrugs = wardDrugs.map(drug => {
+                const prev = savedDetails.find(s => s.id === drug.id) || {};
+                return {
+                    id: drug.id, name: drug.name, image: drug.image,
+                    par: Number(drug.par) || 0, price: Number(drug.price) || 0,
+                    count: prev.count !== undefined ? prev.count : '',
+                    overStock: prev.overStock !== undefined ? prev.overStock : '',
+                    expCount: prev.expCount !== undefined ? prev.expCount : '',
+                    expDate: prev.expDate || drug.exp || '',
+                    condition: prev.condition || 'ปกติ', remark: prev.remark || drug.remark || ''
+                };
+            });
+            renderAuditTable();
+        }
+
+        function renderAuditTable() {
+            const tbody = document.getElementById('auditTableBody');
+            const mobileContainer = document.getElementById('auditMobileCards');
+            tbody.innerHTML = ''; mobileContainer.innerHTML = '';
+            const search = document.getElementById('searchDrugInput').value.toLowerCase();
+
+            if (state.currentAuditDrugs.length === 0) {
+                const emptyStateHtml = `<div class="text-center py-16 text-slate-400"><div class="w-24 h-24 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4"><i class="fas fa-box-open text-5xl text-slate-300"></i></div><h4 class="text-lg font-bold text-slate-600 mb-1">ยังไม่มีรายการยาสำหรับหอผู้ป่วยนี้</h4><span class="text-sm">(ผู้ดูแลระบบต้องทำการเพิ่มรายการยาในเมนู "ฐานข้อมูลยา" ก่อน)</span></div>`;
+                tbody.innerHTML = `<tr><td colspan="9">${emptyStateHtml}</td></tr>`;
+                mobileContainer.innerHTML = `<div class="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm">${emptyStateHtml}</div>`;
+                return;
+            }
+
+            let matchCount = 0;
+
+            state.currentAuditDrugs.forEach((item, index) => {
+                if(search && !item.name.toLowerCase().includes(search)) return;
+                
+                matchCount++;
+                const imgBtnDesktop = item.image ? `<img src="${item.image}" onclick="viewImage('${item.image}')" class="w-10 h-10 object-cover rounded-xl cursor-pointer border-2 border-slate-100 hover:border-primary transition-colors mx-auto shadow-sm" referrerpolicy="no-referrer" title="คลิกเพื่อดูรูปขยาย">` : `<div class="w-10 h-10 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-center text-slate-300 mx-auto"><i class="fas fa-image"></i></div>`;
+                const imgBtnMobile = item.image ? `<img src="${item.image}" onclick="viewImage('${item.image}')" class="w-12 h-12 object-cover rounded-xl cursor-pointer border-2 border-white shadow-md" referrerpolicy="no-referrer">` : `<div class="w-12 h-12 bg-slate-100 border border-slate-200 rounded-xl flex items-center justify-center text-slate-400"><i class="fas fa-image"></i></div>`;
+                
+                const tr = `
+                    <tr class="hover:bg-slate-50/80 transition-colors border-b border-slate-100 group">
+                        <td class="py-3 px-3 text-center">${imgBtnDesktop}</td>
+                        <td class="py-3 px-3 font-bold text-slate-800 truncate max-w-[200px]" title="${item.name}">${item.name}<div class="text-xs text-slate-400 font-medium">฿${item.price.toFixed(2)}</div></td>
+                        <td class="py-3 px-3 text-center bg-slate-50 font-bold text-slate-500">${item.par}</td>
+                        <td class="py-3 px-3"><input type="number" min="0" class="w-full p-2 bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary/50 focus:border-primary text-center font-bold text-primary shadow-inner transition-colors" value="${item.count}" onchange="updateAuditItem(${index}, 'count', this.value)"></td>
+                        <td class="py-3 px-3"><input type="number" min="0" class="w-full p-2 bg-amber-50 border border-amber-200 rounded-lg text-center text-warning font-bold cursor-not-allowed" value="${item.overStock}" readonly tabindex="-1"></td>
+                        <td class="py-3 px-3"><input type="number" min="0" class="w-full p-2 bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-danger/50 focus:border-danger text-center font-bold text-danger shadow-inner transition-colors" value="${item.expCount}" onchange="updateAuditItem(${index}, 'expCount', this.value)"></td>
+                        <td class="py-3 px-3"><input type="text" class="w-full p-2 bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary/50 focus:border-primary text-center placeholder-slate-300 text-sm font-medium transition-colors" placeholder="DDMMYY" value="${item.expDate}" onblur="formatSmartDate(this, ${index})"></td>
+                        <td class="py-3 px-3"><select class="w-full p-2 bg-white border border-slate-200 rounded-lg text-sm font-medium transition-colors focus:ring-2 focus:ring-primary/50 focus:border-primary ${item.condition==='ชำรุด'?'text-danger border-red-200 bg-red-50':''}" onchange="updateAuditItem(${index}, 'condition', this.value)"><option value="ปกติ" ${item.condition==='ปกติ'?'selected':''}>ปกติ</option><option value="ชำรุด" ${item.condition==='ชำรุด'?'selected':''}>ชำรุด</option></select></td>
+                        <td class="py-3 px-3"><input type="text" class="w-full p-2 bg-white border border-slate-200 rounded-lg focus:ring-2 focus:ring-primary/50 focus:border-primary text-sm font-medium transition-colors" placeholder="ระบุเหตุผล.." value="${item.remark}" onchange="updateAuditItem(${index}, 'remark', this.value)"></td>
+                    </tr>
+                `;
+                tbody.innerHTML += tr;
+
+                const card = `
+                    <div class="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm relative overflow-hidden">
+                        <div class="absolute top-5 right-5 z-10">${imgBtnMobile}</div>
+                        <h4 class="font-bold text-lg text-slate-800 mb-1 pr-16 leading-tight">${item.name}</h4>
+                        <div class="text-[11px] font-bold text-slate-400 mb-4 flex items-center gap-3">
+                            <span class="bg-slate-100 px-2 py-1 rounded-md">Par: <span class="text-slate-600">${item.par}</span></span>
+                            <span class="bg-slate-100 px-2 py-1 rounded-md">ราคา: <span class="text-slate-600">฿${item.price}</span></span>
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-3 mb-3 bg-slate-50 p-3 rounded-2xl border border-slate-100">
+                            <div><label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">นับจริง</label><input type="number" value="${item.count}" onchange="updateAuditItem(${index}, 'count', this.value)" class="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-center font-bold text-primary focus:ring-2 focus:border-primary transition-colors shadow-inner"></div>
+                            <div><label class="block text-[10px] font-bold text-warning uppercase tracking-wider mb-1">Over Stock</label><input type="number" value="${item.overStock}" readonly class="w-full p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-center font-bold text-warning cursor-not-allowed"></div>
+                            <div><label class="block text-[10px] font-bold text-danger uppercase tracking-wider mb-1">จำนวนหมดอายุ</label><input type="number" value="${item.expCount}" onchange="updateAuditItem(${index}, 'expCount', this.value)" class="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-center font-bold text-danger focus:ring-2 focus:border-danger transition-colors shadow-inner"></div>
+                            <div><label class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">วันหมดอายุ</label><input type="text" placeholder="DDMMYY" value="${item.expDate}" onblur="formatSmartDate(this, ${index})" class="w-full p-2.5 bg-white border border-slate-200 rounded-xl text-center text-sm font-medium focus:ring-2 focus:border-primary transition-colors shadow-inner"></div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <select class="p-3 bg-white border border-slate-200 rounded-xl text-sm font-medium focus:ring-2 focus:border-primary transition-colors ${item.condition==='ชำรุด'?'text-danger border-red-200 bg-red-50':''}" onchange="updateAuditItem(${index}, 'condition', this.value)"><option value="ปกติ" ${item.condition==='ปกติ'?'selected':''}>สภาพปกติ</option><option value="ชำรุด" ${item.condition==='ชำรุด'?'selected':''}>แจ้งชำรุด</option></select>
+                            <input type="text" placeholder="หมายเหตุเพิ่มเติม" value="${item.remark}" onchange="updateAuditItem(${index}, 'remark', this.value)" class="p-3 bg-white border border-slate-200 rounded-xl text-sm font-medium focus:ring-2 focus:border-primary transition-colors">
+                        </div>
+                    </div>
+                `;
+                mobileContainer.innerHTML += card;
+            });
+
+            if (matchCount === 0 && search !== '') {
+                const noResultHtml = `<div class="text-center py-10 text-slate-400"><i class="fas fa-search text-3xl mb-3 text-slate-300"></i><br>ไม่พบรายการยาที่ค้นหา</div>`;
+                tbody.innerHTML = `<tr><td colspan="9">${noResultHtml}</td></tr>`;
+                mobileContainer.innerHTML = `<div class="bg-white border border-slate-200 rounded-3xl p-6">${noResultHtml}</div>`;
+            }
+        }
+
+        function filterDrugs() { renderAuditTable(); }
+
+        function updateAuditItem(index, key, value) {
+            state.currentAuditDrugs[index][key] = value;
+            if(key === 'count') {
+                const count = Number(value);
+                const par = state.currentAuditDrugs[index].par;
+                let over = count - par;
+                state.currentAuditDrugs[index].overStock = over > 0 ? over : 0;
+                renderAuditTable(); 
+            }
+        }
+
+        function formatSmartDate(inputEl, index) {
+            let val = inputEl.value.replace(/\D/g, '');
+            if(val.length > 0) {
+                if(val.length === 5) val = '0' + val;
+                if(val.length === 6) {
+                    let y = parseInt(val.substring(4,6));
+                    y += (y < 50) ? 2000 : 1900; 
+                    val = val.substring(0,4) + y;
+                }
+                if(val.length === 8) {
+                    const dd = val.substring(0,2);
+                    const mm = val.substring(2,4);
+                    const yyyy = val.substring(4,8);
+                    inputEl.value = `${dd}/${mm}/${yyyy}`;
+                }
+            }
+            updateAuditItem(index, 'expDate', inputEl.value);
+        }
+
+        function calculateSummaryStep3() {
+            let totalDmg = 0;
+            const alertBox = document.getElementById('summaryAlerts');
+            alertBox.innerHTML = '';
+
+            state.currentAuditDrugs.forEach(item => {
+                const price = item.price;
+                const overVal = (Number(item.overStock)||0) * price;
+                const expVal = (Number(item.expCount)||0) * price;
+                let condVal = 0;
+                if(item.condition === 'ชำรุด') condVal = (Number(item.count)||1) * price;
+
+                totalDmg += (overVal + expVal + condVal);
+
+                if(item.expDate) {
+                    const parts = item.expDate.split('/');
+                    if(parts.length===3) {
+                        const expD = new Date(parts[2], parts[1]-1, parts[0]);
+                        const diffMo = (expD.getFullYear() - new Date().getFullYear())*12 + (expD.getMonth() - new Date().getMonth());
+                        if(diffMo < 0) {
+                            alertBox.innerHTML += `<div class="bg-red-50 text-red-700 p-3.5 rounded-xl text-sm flex justify-between items-center shadow-sm border border-red-100 font-medium"><span><i class="fas fa-times-circle mr-2 text-red-500"></i> <b class="font-bold text-red-800">${item.name}</b> หมดอายุแล้ว!</span> <span class="bg-white px-2.5 py-1 rounded-lg text-xs font-bold border border-red-200 shadow-sm text-red-600">EXP: ${item.expDate}</span></div>`;
+                        }
+                        else if(diffMo <= 3) {
+                            alertBox.innerHTML += `<div class="bg-orange-50 text-orange-700 p-3.5 rounded-xl text-sm border border-orange-100 flex justify-between items-center shadow-sm font-medium"><span><i class="fas fa-exclamation-triangle mr-2 text-orange-500"></i> <b class="font-bold text-orange-800">${item.name}</b> หมดอายุใน < 3 เดือน</span> <span class="bg-white px-2.5 py-1 rounded-lg text-xs font-bold border border-orange-200 shadow-sm text-orange-600">EXP: ${item.expDate}</span></div>`;
+                        }
+                        else if(diffMo <= 8) {
+                            alertBox.innerHTML += `<div class="bg-amber-50 text-amber-700 p-3.5 rounded-xl text-sm border border-amber-100 flex justify-between items-center shadow-sm font-medium"><span><i class="fas fa-eye mr-2 text-amber-500"></i> <b class="font-bold text-amber-800">${item.name}</b> หมดอายุใน < 8 เดือน</span> <span class="bg-white px-2.5 py-1 rounded-lg text-xs font-bold border border-amber-200 shadow-sm text-amber-600">EXP: ${item.expDate}</span></div>`;
+                        }
+                    }
+                }
+                if(item.condition === 'ชำรุด') {
+                    alertBox.innerHTML += `<div class="bg-rose-50 text-rose-700 p-3.5 rounded-xl text-sm flex justify-between items-center shadow-sm border border-rose-100 font-medium"><span><i class="fas fa-heart-broken mr-2 text-rose-500"></i> <b class="font-bold text-rose-800">${item.name}</b> แจ้งชำรุด!</span></div>`;
+                }
+            });
+
+            if(alertBox.innerHTML === '') {
+                alertBox.innerHTML = '<div class="text-center p-6 bg-emerald-50 border border-emerald-100 rounded-2xl text-emerald-600 text-sm font-medium"><i class="fas fa-shield-check text-emerald-400 text-3xl mb-3 block"></i> ยอดเยี่ยม! ไม่มีรายการยาแจ้งเตือนความเสี่ยงในรอบนี้</div>';
+            }
+
+            document.getElementById('summaryTotalDamage').innerText = '฿' + totalDmg.toLocaleString(undefined, {minimumFractionDigits:2});
+        }
+
+        async function saveAudit() {
+            const data = {
+                id: document.getElementById('auditEditId').value || '',
+                timestamp: document.getElementById('auditDate').value,
+                month: document.getElementById('auditMonth').value,
+                ward: document.getElementById('auditWard').value,
+                inspector: document.getElementById('auditInspector').value,
+                details: state.currentAuditDrugs,
+                totalDamage: document.getElementById('summaryTotalDamage').innerText.replace(/[฿,]/g, ''),
+                sig1: sig1.isEmpty() ? '' : sig1.toDataURL(),
+                sig2: sig2.isEmpty() ? '' : sig2.toDataURL()
+            };
+
+            const newAudits = await gasRequest({ action: 'saveRecord', table: 'audit', data: data }, 'กำลังบันทึกข้อมูลเข้าระบบ...');
+            if(newAudits) {
+                state.audits = newAudits;
+                updateCache(); // เซฟลง Cache เครื่องทันที
+                
+                Swal.fire({title: 'บันทึกสำเร็จ', text: 'ข้อมูลถูกส่งเข้าระบบเรียบร้อยแล้ว', icon: 'success', confirmButtonColor: '#10b981'});
+                
+                document.getElementById('auditEditId').value = '';
+                document.getElementById('auditMonth').value = '';
+                document.getElementById('auditInspector').value = '';
+                document.getElementById('auditDate').valueAsDate = new Date(); 
+                document.getElementById('searchDrugInput').value = ''; 
+                document.getElementById('auditSuggestion').value = ''; 
+                sig1.clear(); sig2.clear();
+                state.currentAuditDrugs = []; 
+                
+                showWizardStep(1);
+                switchTab('history');
+            }
+        }
+
+        // ==========================================
+        // HISTORY LOGIC (WITH PAGINATION & SORTING)
+        // ==========================================
+        function sortHistory(col) {
+            if (historyTableState.sortBy === col) {
+                historyTableState.sortDesc = !historyTableState.sortDesc;
+            } else {
+                historyTableState.sortBy = col;
+                historyTableState.sortDesc = false;
+            }
+            renderHistoryTable();
+        }
+
+        function changeHistoryPage(delta) {
+            historyTableState.page += delta;
+            renderHistoryTable();
+        }
+
+        function changeHistoryRows(val) {
+            historyTableState.rowsPerPage = val;
+            historyTableState.page = 1;
+            renderHistoryTable();
+        }
+
+        function renderHistoryTable() {
+            const thead = document.getElementById('historyTableHead');
+            const tbody = document.getElementById('historyTableBody');
+            const pagination = document.getElementById('historyPagination');
+            const search = document.getElementById('searchHistory').value.toLowerCase();
+            
+            // Render Headers with Sort Icons
+            const getIcon = (col) => {
+                if(historyTableState.sortBy !== col) return '<i class="fas fa-sort text-slate-300 ml-1"></i>';
+                return historyTableState.sortDesc ? '<i class="fas fa-sort-down text-primary ml-1"></i>' : '<i class="fas fa-sort-up text-primary ml-1"></i>';
+            };
+
+            thead.innerHTML = `
+                <tr>
+                    <th class="py-4 px-5 cursor-pointer hover:bg-slate-100 select-none transition-colors" onclick="sortHistory('timestamp')">วันที่ตรวจ ${getIcon('timestamp')}</th>
+                    <th class="py-4 px-5 cursor-pointer hover:bg-slate-100 select-none transition-colors" onclick="sortHistory('month')">ประจำเดือน ${getIcon('month')}</th>
+                    <th class="py-4 px-5 cursor-pointer hover:bg-slate-100 select-none transition-colors" onclick="sortHistory('ward')">หอผู้ป่วย ${getIcon('ward')}</th>
+                    <th class="py-4 px-5 cursor-pointer hover:bg-slate-100 select-none transition-colors" onclick="sortHistory('inspector')">ผู้ตรวจสอบ ${getIcon('inspector')}</th>
+                    <th class="py-4 px-5 cursor-pointer hover:bg-slate-100 select-none transition-colors" onclick="sortHistory('totalDamage')">มูลค่าเสียหาย ${getIcon('totalDamage')}</th>
+                    <th class="py-4 px-5 text-center">การจัดการ</th>
+                </tr>
+            `;
+
+            // Filter Data
+            let viewAudits = state.audits;
+            if(state.currentUser && state.currentUser.role !== 'admin') {
+                viewAudits = viewAudits.filter(a => a.ward === state.currentUser.ward);
+            }
+            
+            if (search) {
+                viewAudits = viewAudits.filter(a => a.month.includes(search) || a.ward.toLowerCase().includes(search) || a.inspector.toLowerCase().includes(search));
+            }
+
+            // Sort Data
+            viewAudits.sort((a,b) => {
+                let valA = a[historyTableState.sortBy];
+                let valB = b[historyTableState.sortBy];
+                
+                if (historyTableState.sortBy === 'totalDamage') { 
+                    valA = Number(valA)||0; valB = Number(valB)||0; 
+                } else if (historyTableState.sortBy === 'timestamp') { 
+                    valA = new Date(valA).getTime(); valB = new Date(valB).getTime(); 
+                } else { 
+                    valA = String(valA).toLowerCase(); valB = String(valB).toLowerCase(); 
+                }
+                
+                if (valA < valB) return historyTableState.sortDesc ? 1 : -1;
+                if (valA > valB) return historyTableState.sortDesc ? -1 : 1;
+                return 0;
+            });
+
+            // Paginate
+            const totalItems = viewAudits.length;
+            let limit = historyTableState.rowsPerPage === 'all' ? totalItems : parseInt(historyTableState.rowsPerPage);
+            if (limit === 0 || isNaN(limit)) limit = totalItems || 1;
+            const totalPages = Math.ceil(totalItems / limit) || 1;
+            
+            if (historyTableState.page > totalPages) historyTableState.page = totalPages;
+            if (historyTableState.page < 1) historyTableState.page = 1;
+            
+            const startIndex = (historyTableState.page - 1) * limit;
+            const paginatedAudits = viewAudits.slice(startIndex, startIndex + limit);
+
+            // Render Body
+            tbody.innerHTML = '';
+            if (paginatedAudits.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center py-10 text-slate-400">ไม่พบข้อมูลที่ค้นหา</td></tr>';
+            } else {
+                paginatedAudits.forEach(a => {
+                    let displayMonth = a.month;
+                    if(displayMonth.includes('T')) {
+                        const d = new Date(displayMonth);
+                        displayMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+                    }
+
+                    tbody.innerHTML += `
+                        <tr class="hover:bg-slate-50 border-b border-slate-50 transition-colors">
+                            <td class="py-4 px-5 font-medium text-slate-600">${new Date(a.timestamp).toLocaleDateString('th-TH')}</td>
+                            <td class="py-4 px-5 font-bold text-primary"><span class="bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-100">${displayMonth}</span></td>
+                            <td class="py-4 px-5 font-bold text-slate-800">${a.ward}</td>
+                            <td class="py-4 px-5 text-slate-600 flex items-center"><div class="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center text-xs mr-2"><i class="fas fa-user text-slate-400"></i></div> ${a.inspector}</td>
+                            <td class="py-4 px-5 text-danger font-extrabold tracking-wide">฿${Number(a.totalDamage).toLocaleString()}</td>
+                            <td class="py-4 px-5 text-center">
+                                <div class="inline-flex gap-1.5 bg-slate-50 p-1.5 rounded-xl border border-slate-200">
+                                    <button onclick="viewAuditDetails('${a.id}')" class="w-9 h-9 flex items-center justify-center bg-white text-primary border border-slate-200 hover:border-primary hover:bg-emerald-50 rounded-lg transition-all shadow-sm" title="ดูรายละเอียด"><i class="fas fa-search-plus"></i></button>
+                                    <button onclick="exportWord('${a.id}')" class="w-9 h-9 flex items-center justify-center bg-white text-secondary border border-slate-200 hover:border-secondary hover:bg-teal-50 rounded-lg transition-all shadow-sm" title="ส่งออกรายงาน Word"><i class="fas fa-file-word"></i></button>
+                                    <button onclick="editAudit('${a.id}')" class="w-9 h-9 flex items-center justify-center bg-white text-warning border border-slate-200 hover:border-warning hover:bg-amber-50 rounded-lg transition-all shadow-sm" title="แก้ไขข้อมูล"><i class="fas fa-pen"></i></button>
+                                    <button onclick="deleteRecord('audit', '${a.id}')" class="w-9 h-9 flex items-center justify-center bg-white text-danger border border-slate-200 hover:border-danger hover:bg-red-50 rounded-lg transition-all shadow-sm" title="ลบข้อมูล"><i class="fas fa-trash-alt"></i></button>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                });
+            }
+
+            // Render Pagination
+            const endItem = Math.min(startIndex + limit, totalItems);
+            pagination.innerHTML = `
+                <div class="flex items-center gap-2">
+                    <span class="font-medium">แสดง</span>
+                    <select onchange="changeHistoryRows(this.value)" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-primary/50 outline-none font-bold text-primary">
+                        <option value="20" ${historyTableState.rowsPerPage==='20'?'selected':''}>20</option>
+                        <option value="30" ${historyTableState.rowsPerPage==='30'?'selected':''}>30</option>
+                        <option value="40" ${historyTableState.rowsPerPage==='40'?'selected':''}>40</option>
+                        <option value="50" ${historyTableState.rowsPerPage==='50'?'selected':''}>50</option>
+                        <option value="all" ${historyTableState.rowsPerPage==='all'?'selected':''}>ทั้งหมด</option>
+                    </select>
+                    <span class="font-medium">รายการ</span>
+                </div>
+                <div class="font-medium bg-slate-50 px-4 py-1.5 rounded-lg border border-slate-100">รายการที่ <span class="font-bold text-slate-800">${totalItems > 0 ? startIndex + 1 : 0} - ${endItem}</span> จากทั้งหมด <span class="font-bold text-slate-800">${totalItems}</span></div>
+                <div class="flex items-center gap-2">
+                    <button onclick="changeHistoryPage(-1)" ${historyTableState.page === 1 ? 'disabled' : ''} class="w-9 h-9 flex items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-slate-500 shadow-sm"><i class="fas fa-chevron-left"></i></button>
+                    <span class="px-2 font-bold text-slate-700">หน้า ${historyTableState.page} / ${totalPages}</span>
+                    <button onclick="changeHistoryPage(1)" ${historyTableState.page === totalPages || totalPages === 0 ? 'disabled' : ''} class="w-9 h-9 flex items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-slate-500 shadow-sm"><i class="fas fa-chevron-right"></i></button>
+                </div>
+            `;
+        }
+
+        function viewAuditDetails(id) {
+            const audit = state.audits.find(a => a.id === id);
+            if (!audit) return;
+
+            document.getElementById('viewReportTitle').innerText = `รายงานยา Stock ward หอผู้ป่วย ${audit.ward}`;
+            
+            let displayMonth = audit.month;
+            if(displayMonth.includes('T')) {
+                const d = new Date(displayMonth);
+                displayMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+            }
+            document.getElementById('viewReportMonth').innerText = `ประจำเดือน ${displayMonth}`;
+
+            const tbody = document.getElementById('viewReportTableBody');
+            tbody.innerHTML = '';
+            const details = parseDetails(audit.details);
+
+            let overTotalValue = 0; let expTotalValue = 0;
+
+            details.forEach(d => {
+                const price = Number(d.price) || 0;
+                const overCount = Number(d.overStock) || 0;
+                const expCount = Number(d.expCount) || 0;
+
+                overTotalValue += (overCount * price);
+                expTotalValue += (expCount * price);
+
+                let remarkText = d.remark || '';
+                if(d.condition === 'ชำรุด') { remarkText += ` (ชำรุด)`; } 
+                else if (d.condition === 'ปกติ' && !d.remark) { remarkText = '- (ปกติ)'; } 
+                else if (d.condition === 'ปกติ' && d.remark) { remarkText += ' (ปกติ)'; }
+                
+                const countDisplay = d.count !== '' && d.count !== undefined ? d.count : '-';
+                const overDisplay = d.overStock !== '' && d.overStock !== undefined ? d.overStock : '-';
+                const expCountDisplay = d.expCount !== '' && d.expCount !== undefined ? d.expCount : '-';
+
+                tbody.innerHTML += `
+                    <tr class="hover:bg-slate-50 transition-colors">
+                        <td class="py-3 px-5 text-left border-r border-slate-200 font-bold text-slate-800">${d.name}</td>
+                        <td class="py-3 px-5 border-r border-slate-200 text-slate-500">${d.par || '-'}</td>
+                        <td class="py-3 px-5 border-r border-slate-200 font-bold text-primary">${countDisplay}</td>
+                        <td class="py-3 px-5 border-r border-slate-200 font-bold ${overCount > 0 ? 'text-warning' : 'text-slate-400'}">${overDisplay}</td>
+                        <td class="py-3 px-5 border-r border-slate-200 font-bold ${expCount > 0 ? 'text-danger' : 'text-slate-400'}">${expCountDisplay}</td>
+                        <td class="py-3 px-5 border-r border-slate-200 text-slate-600 font-medium">${d.expDate || '-'}</td>
+                        <td class="py-3 px-5 text-slate-500 text-sm">${remarkText}</td>
+                    </tr>
+                `;
+            });
+
+            document.getElementById('viewOverTotal').innerText = `฿${overTotalValue.toLocaleString(undefined, {minimumFractionDigits:0})}`;
+            document.getElementById('viewExpTotal').innerText = `฿${expTotalValue.toLocaleString(undefined, {minimumFractionDigits:0})}`;
+            document.getElementById('viewInspectorName').innerText = `(${audit.inspector})`;
+
+            const sig1Img = document.getElementById('viewSig1');
+            if (audit.sig1) { sig1Img.src = audit.sig1; sig1Img.classList.remove('hidden'); } else { sig1Img.classList.add('hidden'); }
+
+            const sig2Img = document.getElementById('viewSig2');
+            if (audit.sig2) { sig2Img.src = audit.sig2; sig2Img.classList.remove('hidden'); } else { sig2Img.classList.add('hidden'); }
+
+            openModal('viewAuditModal');
+        }
+
+        function printReport() {
+            const printContent = document.getElementById('printReportArea').innerHTML;
+            const printWindow = window.open('', '_blank', 'height=800,width=1000');
+            
+            printWindow.document.write('<!DOCTYPE html><html lang="th"><head><title>พิมพ์รายงานตรวจสอบยา</title>');
+            printWindow.document.write('<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">');
+            printWindow.document.write('<style>');
+            printWindow.document.write(`
+                body { font-family: 'Sarabun', sans-serif; padding: 40px; color: #1e293b; }
+                .text-center { text-align: center; }
+                .text-right { text-align: right; }
+                .font-bold { font-weight: bold; }
+                .text-2xl { font-size: 1.5rem; }
+                .text-3xl { font-size: 1.875rem; }
+                .mb-1 { margin-bottom: 0.25rem; }
+                .mb-4 { margin-bottom: 1rem; }
+                .mb-8 { margin-bottom: 2rem; }
+                .mb-12 { margin-bottom: 3rem; }
+                .mt-8 { margin-top: 2rem; }
+                .text-slate-500, .text-slate-600 { color: #64748b; }
+                .text-warning { color: #f59e0b; }
+                .text-danger { color: #ef4444; }
+                table { width: 100%; border-collapse: collapse; margin-bottom: 2rem; border: 1px solid #e2e8f0; }
+                th, td { border: 1px solid #e2e8f0; padding: 12px; text-align: center; }
+                th:first-child, td:first-child { text-align: left; }
+                th { background-color: #f8fafc; font-weight: 600; }
+                .bg-slate-50 { background-color: #f8fafc; padding: 20px; border-radius: 12px; border: 1px solid #e2e8f0; }
+                .flex { display: flex; }
+                .justify-end { justify-content: flex-end; }
+                .gap-16 { gap: 4rem; }
+                .grid { display: grid; }
+                .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+                .h-24 { height: 6rem; }
+                .items-center { align-items: center; }
+                .justify-center { justify-content: center; }
+                .max-h-full { max-height: 100%; }
+                .object-contain { object-fit: contain; }
+                .hidden { display: none; }
+                .border-t { border-top-width: 1px; }
+                .border-slate-300 { border-color: #cbd5e1; }
+                .w-48 { width: 12rem; }
+                .mx-auto { margin-left: auto; margin-right: auto; }
+                .pt-2 { padding-top: 0.5rem; }
+                @media print {
+                    body { padding: 0; }
+                    .bg-slate-50 { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+                }
+            `);
+            printWindow.document.write('</style></head><body>');
+            printWindow.document.write(printContent);
+            printWindow.document.write('</body></html>');
+            printWindow.document.close();
+            setTimeout(() => { printWindow.print(); }, 500);
+        }
+
+        function editAudit(id) {
+            const audit = state.audits.find(a => a.id === id);
+            if(!audit) return;
+            
+            document.getElementById('auditEditId').value = audit.id;
+            document.getElementById('auditWard').value = audit.ward;
+            document.getElementById('auditMonth').value = audit.month;
+            document.getElementById('auditDate').value = audit.timestamp.substring(0,10);
+            document.getElementById('auditInspector').value = audit.inspector;
+            
+            switchTab('audit');
+            showWizardStep(1);
+        }
+
+        function exportWord(id) {
+            const audit = state.audits.find(a => a.id === id);
+            const details = parseDetails(audit.details);
+            
+            let overTotal = 0, expTotal = 0;
+            let rowsHtml = '';
+            
+            details.forEach(d => {
+                const price = Number(d.price)||0;
+                overTotal += (Number(d.overStock)||0) * price;
+                expTotal += (Number(d.expCount)||0) * price;
+                
+                let remarkText = d.remark || '';
+                if(d.condition === 'ชำรุด') { remarkText += ` (ชำรุด)`; } 
+                else if (d.condition === 'ปกติ' && !d.remark) { remarkText = '- (ปกติ)'; } 
+                else if (d.condition === 'ปกติ' && d.remark) { remarkText += ' (ปกติ)'; }
+
+                const countDisplay = d.count !== '' && d.count !== undefined ? d.count : '-';
+                const overDisplay = d.overStock !== '' && d.overStock !== undefined ? d.overStock : '-';
+                const expCountDisplay = d.expCount !== '' && d.expCount !== undefined ? d.expCount : '-';
+
+                rowsHtml += `
+                    <tr>
+                        <td style="border: 1px solid black; padding: 5px;">${d.name}</td>
+                        <td style="border: 1px solid black; padding: 5px; text-align:center;">${d.par || '-'}</td>
+                        <td style="border: 1px solid black; padding: 5px; text-align:center;">${countDisplay}</td>
+                        <td style="border: 1px solid black; padding: 5px; text-align:center; color: #f59e0b; font-weight: bold;">${overDisplay}</td>
+                        <td style="border: 1px solid black; padding: 5px; text-align:center; color: #ef4444; font-weight: bold;">${expCountDisplay}</td>
+                        <td style="border: 1px solid black; padding: 5px; text-align:center;">${d.expDate || '-'}</td>
+                        <td style="border: 1px solid black; padding: 5px;">${remarkText}</td>
+                    </tr>
+                `;
+            });
+
+            let displayMonth = audit.month;
+            if(displayMonth.includes('T')) {
+                const d = new Date(displayMonth);
+                displayMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+            }
+
+            const htmlContent = `
+                <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+                <head><meta charset="utf-8"><title>Export HTML To Doc</title></head>
+                <body style="font-family: 'TH SarabunPSK', 'Sarabun', sans-serif; font-size: 16pt;">
+                    <div style="text-align: center; font-weight: bold; font-size: 20pt; margin-bottom: 20px;">
+                        รายงานยา Stock ward หอผู้ป่วย ${audit.ward}<br>ประจำเดือน ${displayMonth}
+                    </div>
+                    
+                    <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
+                        <thead>
+                            <tr style="background-color: #f2f2f2;">
+                                <th style="border: 1px solid black; padding: 5px;">ชื่อยา</th>
+                                <th style="border: 1px solid black; padding: 5px;">Par Level</th>
+                                <th style="border: 1px solid black; padding: 5px;">นับจริง</th>
+                                <th style="border: 1px solid black; padding: 5px;">Over</th>
+                                <th style="border: 1px solid black; padding: 5px;">Exp</th>
+                                <th style="border: 1px solid black; padding: 5px;">วันหมดอายุ</th>
+                                <th style="border: 1px solid black; padding: 5px;">หมายเหตุ</th>
+                            </tr>
+                        </thead>
+                        <tbody>${rowsHtml}</tbody>
+                    </table>
+
+                    <div style="margin-bottom: 40px;">
+                        <p><b>มูลค่า Over Stock:</b> ${overTotal.toFixed(2)} บาท</p>
+                        <p><b>มูลค่ายา Exp:</b> ${expTotal.toFixed(2)} บาท</p>
+                    </div>
+
+                    <table style="width: 100%; text-align: center;">
+                        <tr>
+                            <td style="width: 50%;"></td>
+                            <td style="width: 50%;">
+                                <p>ลงชื่อ ....................................................... ผู้ตรวจสอบ</p>
+                                <p>(${audit.inspector})</p>
+                                ${audit.sig1 ? `<img src="${audit.sig1}" style="height: 50px;">` : ''}
+                                <br><br>
+                                <p>ลงชื่อ ....................................................... หัวหน้าหอผู้ป่วย</p>
+                                ${audit.sig2 ? `<img src="${audit.sig2}" style="height: 50px;">` : ''}
+                            </td>
+                        </tr>
+                    </table>
+                </body></html>
+            `;
+
+            const blob = new Blob(['\ufeff', htmlContent], { type: 'application/msword' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Report_${audit.ward}_${displayMonth}.doc`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+
+        // ==========================================
+        // MASTER DB LOGIC (WITH PAGINATION & SORTING)
+        // ==========================================
+        function sortDrug(col) {
+            if (drugTableState.sortBy === col) {
+                drugTableState.sortDesc = !drugTableState.sortDesc;
+            } else {
+                drugTableState.sortBy = col;
+                drugTableState.sortDesc = false;
+            }
+            renderDrugTable();
+        }
+
+        function changeDrugPage(delta) {
+            drugTableState.page += delta;
+            renderDrugTable();
+        }
+
+        function changeDrugRows(val) {
+            drugTableState.rowsPerPage = val;
+            drugTableState.page = 1;
+            renderDrugTable();
+        }
+
+        function renderDrugTable() {
+            const thead = document.getElementById('drugTableHead');
+            const tbody = document.getElementById('drugTableBody');
+            const pagination = document.getElementById('drugPagination');
+            const search = document.getElementById('searchDrugMaster').value.toLowerCase();
+            
+            // Render Headers with Sort Icons
+            const getIcon = (col) => {
+                if(drugTableState.sortBy !== col) return '<i class="fas fa-sort text-slate-300 ml-1"></i>';
+                return drugTableState.sortDesc ? '<i class="fas fa-sort-down text-primary ml-1"></i>' : '<i class="fas fa-sort-up text-primary ml-1"></i>';
+            };
+
+            thead.innerHTML = `
+                <tr>
+                    <th class="py-4 px-5 text-center">รูป</th>
+                    <th class="py-4 px-5 cursor-pointer hover:bg-slate-100 select-none transition-colors" onclick="sortDrug('ward')">หอผู้ป่วย ${getIcon('ward')}</th>
+                    <th class="py-4 px-5 cursor-pointer hover:bg-slate-100 select-none transition-colors" onclick="sortDrug('class')">หมวดหมู่ ${getIcon('class')}</th>
+                    <th class="py-4 px-5 min-w-[200px] cursor-pointer hover:bg-slate-100 select-none transition-colors" onclick="sortDrug('name')">ชื่อยา ${getIcon('name')}</th>
+                    <th class="py-4 px-5 text-center cursor-pointer hover:bg-slate-100 select-none transition-colors" onclick="sortDrug('par')">Par Level ${getIcon('par')}</th>
+                    <th class="py-4 px-5 text-right cursor-pointer hover:bg-slate-100 select-none transition-colors" onclick="sortDrug('price')">ราคา/หน่วย ${getIcon('price')}</th>
+                    <th class="py-4 px-5 text-center">จัดการ</th>
+                </tr>
+            `;
+
+            // Filter Data
+            let viewDrugs = state.drugs;
+            if (search) {
+                viewDrugs = viewDrugs.filter(d => 
+                    d.name.toLowerCase().includes(search) || 
+                    d.ward.toLowerCase().includes(search) || 
+                    d.class.toLowerCase().includes(search)
+                );
+            }
+
+            // Sort Data
+            viewDrugs.sort((a,b) => {
+                let valA = a[drugTableState.sortBy];
+                let valB = b[drugTableState.sortBy];
+                
+                if (drugTableState.sortBy === 'par' || drugTableState.sortBy === 'price') { 
+                    valA = Number(valA)||0; valB = Number(valB)||0; 
+                } else { 
+                    valA = String(valA).toLowerCase(); valB = String(valB).toLowerCase(); 
+                }
+                
+                if (valA < valB) return drugTableState.sortDesc ? 1 : -1;
+                if (valA > valB) return drugTableState.sortDesc ? -1 : 1;
+                return 0;
+            });
+
+            // Paginate
+            const totalItems = viewDrugs.length;
+            let limit = drugTableState.rowsPerPage === 'all' ? totalItems : parseInt(drugTableState.rowsPerPage);
+            if (limit === 0 || isNaN(limit)) limit = totalItems || 1;
+            const totalPages = Math.ceil(totalItems / limit) || 1;
+            
+            if (drugTableState.page > totalPages) drugTableState.page = totalPages;
+            if (drugTableState.page < 1) drugTableState.page = 1;
+            
+            const startIndex = (drugTableState.page - 1) * limit;
+            const paginatedDrugs = viewDrugs.slice(startIndex, startIndex + limit);
+
+            // Render Body
+            tbody.innerHTML = '';
+            if (paginatedDrugs.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="text-center py-10 text-slate-400">ไม่พบรายการยา</td></tr>';
+            } else {
+                paginatedDrugs.forEach(d => {
+                    const imgBtn = d.image ? `<img src="${d.image}" onclick="viewImage('${d.image}')" class="w-10 h-10 object-cover rounded-xl cursor-pointer border-2 border-slate-100 hover:border-primary transition-colors mx-auto shadow-sm" referrerpolicy="no-referrer" title="คลิกเพื่อดูรูปขยาย">` : `<div class="w-10 h-10 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-center text-slate-300 mx-auto"><i class="fas fa-image"></i></div>`;
+                    tbody.innerHTML += `
+                        <tr class="hover:bg-slate-50 border-b border-slate-100 transition-colors">
+                            <td class="py-3 px-5 text-center">${imgBtn}</td>
+                            <td class="py-3 px-5 font-bold text-slate-700">${d.ward}</td>
+                            <td class="py-3 px-5"><span class="bg-indigo-50 text-indigo-600 px-3 py-1 rounded-md text-xs font-bold border border-indigo-100">${d.class}</span></td>
+                            <td class="py-3 px-5 font-bold text-slate-800">${d.name}</td>
+                            <td class="py-3 px-5 text-center font-bold text-slate-500">${d.par}</td>
+                            <td class="py-3 px-5 text-right font-semibold text-slate-700">฿${Number(d.price).toFixed(2)}</td>
+                            <td class="py-3 px-5 text-center">
+                                <div class="inline-flex gap-2">
+                                    <button onclick="editDrug('${d.id}')" class="w-8 h-8 flex items-center justify-center bg-white text-warning border border-slate-200 hover:border-warning hover:bg-amber-50 rounded-lg transition-all shadow-sm"><i class="fas fa-edit"></i></button>
+                                    <button onclick="deleteRecord('drug', '${d.id}')" class="w-8 h-8 flex items-center justify-center bg-white text-danger border border-slate-200 hover:border-danger hover:bg-red-50 rounded-lg transition-all shadow-sm"><i class="fas fa-trash-alt"></i></button>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                });
+            }
+
+            // Render Pagination
+            const endItem = Math.min(startIndex + limit, totalItems);
+            pagination.innerHTML = `
+                <div class="flex items-center gap-2">
+                    <span class="font-medium">แสดง</span>
+                    <select onchange="changeDrugRows(this.value)" class="bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 focus:ring-2 focus:ring-primary/50 outline-none font-bold text-primary">
+                        <option value="20" ${drugTableState.rowsPerPage==='20'?'selected':''}>20</option>
+                        <option value="30" ${drugTableState.rowsPerPage==='30'?'selected':''}>30</option>
+                        <option value="40" ${drugTableState.rowsPerPage==='40'?'selected':''}>40</option>
+                        <option value="50" ${drugTableState.rowsPerPage==='50'?'selected':''}>50</option>
+                        <option value="all" ${drugTableState.rowsPerPage==='all'?'selected':''}>ทั้งหมด</option>
+                    </select>
+                    <span class="font-medium">รายการ</span>
+                </div>
+                <div class="font-medium bg-slate-50 px-4 py-1.5 rounded-lg border border-slate-100">รายการที่ <span class="font-bold text-slate-800">${totalItems > 0 ? startIndex + 1 : 0} - ${endItem}</span> จากทั้งหมด <span class="font-bold text-slate-800">${totalItems}</span></div>
+                <div class="flex items-center gap-2">
+                    <button onclick="changeDrugPage(-1)" ${drugTableState.page === 1 ? 'disabled' : ''} class="w-9 h-9 flex items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-slate-500 shadow-sm"><i class="fas fa-chevron-left"></i></button>
+                    <span class="px-2 font-bold text-slate-700">หน้า ${drugTableState.page} / ${totalPages}</span>
+                    <button onclick="changeDrugPage(1)" ${drugTableState.page === totalPages || totalPages === 0 ? 'disabled' : ''} class="w-9 h-9 flex items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition-colors text-slate-500 shadow-sm"><i class="fas fa-chevron-right"></i></button>
+                </div>
+            `;
+        }
+
+        function openDrugModal() {
+            document.getElementById('drugForm').reset();
+            document.getElementById('drugId').value = '';
+            document.getElementById('drugImageUrl').value = '';
+            document.getElementById('drugModalTitle').innerText = 'เพิ่มรายการยาใหม่';
+            openModal('drugModal');
+        }
+
+        function editDrug(id) {
+            const d = state.drugs.find(x => x.id === id);
+            if(!d) return;
+            document.getElementById('drugId').value = d.id;
+            document.getElementById('drugWard').value = d.ward;
+            document.getElementById('drugClass').value = d.class;
+            document.getElementById('drugName').value = d.name;
+            document.getElementById('drugPar').value = d.par;
+            document.getElementById('drugPrice').value = d.price;
+            document.getElementById('drugExp').value = d.exp;
+            document.getElementById('drugRemark').value = d.remark;
+            document.getElementById('drugImageUrl').value = d.image;
+            document.getElementById('drugModalTitle').innerText = 'แก้ไขรายการยา';
+            openModal('drugModal');
+        }
+
+        async function saveDrug(e) {
+            e.preventDefault();
+            const fileInput = document.getElementById('drugImageFile');
+            let imageUrl = document.getElementById('drugImageUrl').value;
+
+            if (fileInput.files.length > 0) {
+                const file = fileInput.files[0];
+                const base64 = await toBase64(file);
+                const res = await gasRequest({ 
+                    action: 'uploadImage', filename: file.name, mimeType: file.type, base64: base64.split(',')[1] 
+                }, 'กำลังอัปโหลดรูปภาพ...');
+                if(res) imageUrl = res;
+            }
+
+            const data = {
+                id: document.getElementById('drugId').value,
+                ward: document.getElementById('drugWard').value,
+                name: document.getElementById('drugName').value,
+                class: document.getElementById('drugClass').value,
+                par: document.getElementById('drugPar').value,
+                exp: document.getElementById('drugExp').value,
+                price: document.getElementById('drugPrice').value,
+                remark: document.getElementById('drugRemark').value,
+                image: imageUrl
+            };
+
+            const newData = await gasRequest({ action: 'saveRecord', table: 'drug', data: data }, 'กำลังบันทึกข้อมูลยา...');
+            if(newData) {
+                state.drugs = newData;
+                updateCache(); // เซฟลง Cache ทันที
+                closeModal('drugModal');
+                renderDrugTable();
+                Swal.fire({title: 'สำเร็จ', text: 'บันทึกข้อมูลยาเรียบร้อยแล้ว', icon: 'success', confirmButtonColor: '#10b981'});
+            }
+        }
+
+        // ==========================================
+        // SETTINGS & GENERIC CRUD
+        // ==========================================
+        function renderSettings() {
+            const rUser = document.getElementById('userList');
+            rUser.innerHTML = '';
+            state.users.forEach(u => {
+                rUser.innerHTML += `<li class="py-3 flex justify-between items-center group">
+                    <div><b class="text-slate-700 group-hover:text-primary transition-colors">${u.username}</b> <span class="text-xs text-slate-400 font-bold px-2 py-0.5 bg-slate-100 rounded ml-2 border border-slate-200">${u.role}</span><br><span class="text-xs text-slate-500"><i class="fas fa-hospital-alt mr-1 text-slate-300"></i> ${u.ward}</span></div>
+                    <button onclick="deleteRecord('user','${u.id}')" class="text-slate-300 hover:text-danger hover:bg-red-50 w-8 h-8 rounded-lg flex items-center justify-center transition-all"><i class="fas fa-trash-alt"></i></button>
+                </li>`;
+            });
+
+            const rWard = document.getElementById('wardList');
+            rWard.innerHTML = '';
+            state.wards.forEach(w => {
+                rWard.innerHTML += `<li class="py-3 flex justify-between items-center group">
+                    <span class="font-bold text-slate-700 group-hover:text-secondary transition-colors"><i class="fas fa-door-closed text-slate-300 mr-2 group-hover:text-secondary"></i> ${w.name}</span>
+                    <button onclick="deleteRecord('ward','${w.id}')" class="text-slate-300 hover:text-danger hover:bg-red-50 w-8 h-8 rounded-lg flex items-center justify-center transition-all"><i class="fas fa-trash-alt"></i></button>
+                </li>`;
+            });
+
+            const rClass = document.getElementById('classList');
+            rClass.innerHTML = '';
+            state.classes.forEach(c => {
+                rClass.innerHTML += `<li class="py-3 flex justify-between items-center group">
+                    <span class="font-bold text-slate-700 group-hover:text-indigo-500 transition-colors"><i class="fas fa-tag text-slate-300 mr-2 group-hover:text-indigo-500"></i> ${c.name}</span>
+                    <button onclick="deleteRecord('class','${c.id}')" class="text-slate-300 hover:text-danger hover:bg-red-50 w-8 h-8 rounded-lg flex items-center justify-center transition-all"><i class="fas fa-trash-alt"></i></button>
+                </li>`;
+            });
+        }
+
+        function openManageModal(type) {
+            document.getElementById('manageForm').reset();
+            document.getElementById('manageType').value = type;
+            document.getElementById('manageId').value = '';
+            
+            const fields = document.getElementById('manageFields');
+            fields.innerHTML = '';
+
+            if(type === 'user') {
+                document.getElementById('manageModalTitle').innerHTML = '<i class="fas fa-user-plus text-primary mr-2"></i> เพิ่มผู้ใช้งาน';
+                let wardOpts = '<option value="ทั้งหมด">ทั้งหมด (Admin)</option>';
+                state.wards.forEach(w => wardOpts += `<option value="${w.name}">${w.name}</option>`);
+                fields.innerHTML = `
+                    <div><label class="block text-xs font-bold text-slate-500 mb-1 ml-1 uppercase">ชื่อผู้ใช้ (Username)</label><input type="text" id="mUsername" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:border-primary focus:bg-white transition-colors" required></div>
+                    <div><label class="block text-xs font-bold text-slate-500 mb-1 ml-1 uppercase">รหัสผ่าน</label><input type="text" id="mPassword" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:border-primary focus:bg-white transition-colors" required></div>
+                    <div><label class="block text-xs font-bold text-slate-500 mb-1 ml-1 uppercase">สิทธิ์การใช้งาน</label><select id="mRole" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:border-primary focus:bg-white transition-colors"><option value="user">User (หอผู้ป่วย)</option><option value="admin">Admin</option></select></div>
+                    <div><label class="block text-xs font-bold text-slate-500 mb-1 ml-1 uppercase">หอผู้ป่วยสังกัด</label><select id="mWard" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:border-primary focus:bg-white transition-colors">${wardOpts}</select></div>
+                `;
+            } else if(type === 'ward') {
+                document.getElementById('manageModalTitle').innerHTML = '<i class="fas fa-hospital text-secondary mr-2"></i> เพิ่มหอผู้ป่วย';
+                fields.innerHTML = `<div><label class="block text-xs font-bold text-slate-500 mb-1 ml-1 uppercase">ชื่อหอผู้ป่วย</label><input type="text" id="mName" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:border-secondary focus:bg-white transition-colors" required></div>`;
+            } else if(type === 'class') {
+                document.getElementById('manageModalTitle').innerHTML = '<i class="fas fa-tags text-indigo-500 mr-2"></i> เพิ่มหมวดหมู่ยา';
+                fields.innerHTML = `<div><label class="block text-xs font-bold text-slate-500 mb-1 ml-1 uppercase">ชื่อหมวดหมู่</label><input type="text" id="mName" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:border-indigo-500 focus:bg-white transition-colors" required></div>`;
+            }
+            openModal('manageModal');
+        }
+
+        async function saveGenericRecord(e) {
+            e.preventDefault();
+            const type = document.getElementById('manageType').value;
+            let data = { id: '' };
+
+            if(type === 'user') {
+                data.username = document.getElementById('mUsername').value;
+                data.password = document.getElementById('mPassword').value;
+                data.role = document.getElementById('mRole').value;
+                data.ward = document.getElementById('mWard').value;
+            } else { data.name = document.getElementById('mName').value; }
+
+            const newData = await gasRequest({ action: 'saveRecord', table: type, data: data }, 'กำลังบันทึกข้อมูล...');
+            if(newData) {
+                state[type+'s'] = newData;
+                updateCache(); // อัปเดต Cache ของเครื่อง
+                
+                closeModal('manageModal');
+                renderSettings();
+                Swal.fire({title: 'สำเร็จ', text: 'เพิ่มข้อมูลเรียบร้อยแล้ว', icon: 'success', confirmButtonColor: '#10b981', timer: 1500, showConfirmButton: false});
+                
+                if(type === 'ward') {
+                    populateSelect('drugWard', state.wards.map(w=>w.name));
+                    if (state.currentUser && state.currentUser.role === 'admin') { populateSelect('auditWard', state.wards.map(w=>w.name)); }
+                }
+                if(type === 'class') { populateSelect('drugClass', state.classes.map(c=>c.name)); }
+                if(type === 'user') {
+                    const userSelect = document.getElementById('loginUser');
+                    if (userSelect) {
+                        userSelect.innerHTML = '<option value="">-- เลือกหอผู้ป่วย / ชื่อผู้ใช้ --</option>';
+                        state.users.forEach(u => { userSelect.innerHTML += `<option value="${u.username}">${u.ward} (${u.username})</option>`; });
+                    }
+                }
+            }
+        }
+
+        async function deleteRecord(table, id) {
+            Swal.fire({
+                title: 'ยืนยันการลบ?', text: "ข้อมูลนี้จะถูกลบถาวร ไม่สามารถกู้คืนได้", icon: 'warning',
+                showCancelButton: true, confirmButtonColor: '#ef4444', cancelButtonColor: '#e2e8f0',
+                cancelButtonText: '<span style="color:#475569 font-weight:bold">ยกเลิก</span>', confirmButtonText: '<i class="fas fa-trash-alt mr-1"></i> ลบข้อมูล'
+            }).then(async (result) => {
+                if (result.isConfirmed) {
+                    const newData = await gasRequest({ action: 'deleteRecord', table: table, id: id }, 'กำลังลบข้อมูล...');
+                    if(newData) {
+                        state[table+'s'] = newData;
+                        updateCache(); // เซฟลบออกจาก Cache
+                        
+                        Swal.fire({title: 'ลบแล้ว!', text: 'ลบข้อมูลออกจากระบบแล้ว', icon: 'success', confirmButtonColor: '#10b981', timer: 1500, showConfirmButton: false});
+                        
+                        if(table === 'audit') renderHistoryTable();
+                        else if(table === 'drug') renderDrugTable();
+                        else renderSettings();
+
+                        if(table === 'ward') {
+                            populateSelect('drugWard', state.wards.map(w=>w.name));
+                            if (state.currentUser && state.currentUser.role === 'admin') { populateSelect('auditWard', state.wards.map(w=>w.name)); }
+                        }
+                        if(table === 'class') { populateSelect('drugClass', state.classes.map(c=>c.name)); }
+                        if(table === 'user') {
+                            const userSelect = document.getElementById('loginUser');
+                            if (userSelect) {
+                                userSelect.innerHTML = '<option value="">-- เลือกหอผู้ป่วย / ชื่อผู้ใช้ --</option>';
+                                state.users.forEach(u => { userSelect.innerHTML += `<option value="${u.username}">${u.ward} (${u.username})</option>`; });
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // ==========================================
+        // UTILS
+        // ==========================================
+        function parseDetails(detailsData) {
+            if (!detailsData) return [];
+            if (typeof detailsData === 'object') return detailsData;
+            try { return JSON.parse(detailsData); } catch(e) { console.error("JSON Parse error:", e); return []; }
+        }
+
+        function viewImage(url) {
+            document.getElementById('previewImg').src = url;
+            openModal('imageModal');
+        }
+
+        const toBase64 = file => new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.readAsDataURL(file);
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = error => reject(error);
+        });
+
+    </script>
+</body>
+</html>
