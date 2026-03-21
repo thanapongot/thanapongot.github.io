@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบบันทึกรายการยาและเวชภัณฑ์ 💖</title>
+    
+    <!-- Fonts: Sarabun & Mali (for cute headings) -->
+    <link href="https://fonts.googleapis.com/css2?family=Mali:wght@500;600;700&family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Bootstrap 5.3 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- FontAwesome 6.4 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- DataTables CSS -->
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
+    <link rel="stylesheet" href="https://cdn.datatables.net/buttons/2.4.1/css/buttons.bootstrap5.min.css">
+
+    <style>
+        :root {
+            --cute-primary: #a1c4fd;
+            --cute-secondary: #c2e9fb;
+            --cute-accent: #ffb6b9;
+            --cute-success: #b8e994;
+            --cute-warning: #ffeaa7;
+            --cute-text: #2d3436;
+            --cute-bg: #f8f9fa;
+        }
+
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: #f0f4f8;
+            color: var(--cute-text);
+        }
+
+        h1, h2, h3, h4, h5, .font-cute {
+            font-family: 'Mali', cursive;
+        }
+
+        /* 🎀 Header Gradient */
+        .header-bg {
+            background: linear-gradient(120deg, #e0c3fc 0%, #8ec5fc 100%);
+            color: #4a4e69;
+            padding: 30px 0;
+            border-bottom-left-radius: 30px;
+            border-bottom-right-radius: 30px;
+            box-shadow: 0 10px 30px rgba(142, 197, 252, 0.3);
+            margin-bottom: 30px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header-bg::after, .header-bg::before {
+            font-family: "Font Awesome 6 Free";
+            font-weight: 900;
+            position: absolute;
+            color: rgba(255, 255, 255, 0.2);
+        }
+        .header-bg::after { content: '\f484'; font-size: 8rem; top: -10px; right: 5%; transform: rotate(15deg); }
+        .header-bg::before { content: '\f462'; font-size: 6rem; bottom: -10px; left: 5%; transform: rotate(-15deg); }
+
+        /* 📌 Navigation Tabs */
+        .nav-pills {
+            background: white;
+            padding: 8px;
+            border-radius: 50px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.04);
+            display: inline-flex;
+            margin: 0 auto 20px auto;
+            flex-wrap: nowrap;
+            overflow-x: auto;
+            max-width: 100%;
+        }
+        .nav-pills::-webkit-scrollbar { display: none; }
+        .nav-pills .nav-link {
+            color: #6c757d;
+            font-weight: 600;
+            border-radius: 40px;
+            padding: 10px 20px;
+            margin: 0 3px;
+            transition: all 0.3s;
+            font-family: 'Mali', cursive;
+            white-space: nowrap;
+        }
+        .nav-pills .nav-link:hover:not(.active) { background-color: #f1f2f6; }
+        .nav-pills .nav-link.active {
+            background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+            color: #4a4e69;
+            box-shadow: 0 4px 10px rgba(254, 214, 227, 0.5);
+        }
+
+        /* 🗂️ Cards */
+        .card {
+            border: none;
+            border-radius: 20px;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.04);
+            margin-bottom: 20px;
+            background: rgba(255, 255, 255, 0.95);
+        }
+        .card-body { padding: 20px; }
+
+        .step-container { display: none; }
+        .step-container.active { display: block; animation: bounceInUp 0.5s ease; }
+        @keyframes bounceInUp {
+            0% { opacity: 0; transform: translateY(15px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 🪟 Inputs & Forms */
+        .form-control { border-radius: 12px; padding: 8px 15px; }
+        
+        /* ช่องกรอกตัวเลขปริมาณยา (Compact) */
+        .input-qty {
+            width: 80px; /* ลดขนาดกว้างลงให้พอดีมือถือ */
+            text-align: center;
+            font-weight: bold;
+            font-size: 1rem;
+            color: #4a4e69;
+            margin: 0 auto;
+            border-radius: 12px;
+            padding: 5px 8px;
+            transition: all 0.3s ease;
+        }
+        .input-qty:focus { transform: scale(1.05); }
+        .input-qty.has-server-data { background-color: #e8f5e9; color: #2e7d32; border-color: #81c784; }
+        .input-qty.has-local-data { background-color: #e3f2fd; color: #1565c0; border-color: #64b5f6; }
+
+        /* 📊 Cute Tables (Compact Spacing) */
+        .table-responsive { padding: 5px 0; border-radius: 15px; }
+        .table-cute { border-collapse: separate; border-spacing: 0 5px; margin-bottom: 0 !important; }
+        .table-cute thead th {
+            background: linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%);
+            color: #4a4e69;
+            border: none;
+            padding: 10px;
+            font-family: 'Mali', cursive;
+            font-size: 0.9rem;
+            white-space: nowrap;
+        }
+        .table-cute thead th:first-child { border-top-left-radius: 12px; border-bottom-left-radius: 12px; }
+        .table-cute thead th:last-child { border-top-right-radius: 12px; border-bottom-right-radius: 12px; }
+        
+        .table-cute tbody tr { background-color: white; box-shadow: 0 1px 5px rgba(0,0,0,0.03); }
+        .table-cute tbody td { 
+            border: none; 
+            padding: 8px 10px; /* ลดช่องว่างระหว่างบรรทัด */
+            vertical-align: middle; 
+            font-size: 0.9rem;
+        }
+        .table-cute tbody td:first-child { border-top-left-radius: 12px; border-bottom-left-radius: 12px; }
+        .table-cute tbody td:last-child { border-top-right-radius: 12px; border-bottom-right-radius: 12px; }
+
+        /* 🔘 Buttons */
+        .btn { border-radius: 30px; padding: 8px 20px; font-weight: 600; font-size: 0.9rem; }
+        .btn-primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border: none; }
+        .btn-success { background: linear-gradient(135deg, #84fab0 0%, #8fd3f4 100%); border: none; color: #2d3436; }
+        .btn-action { width: 32px; height: 32px; padding: 0; border-radius: 50%; margin: 0 2px; }
+
+        /* 💬 Info Box */
+        .info-box {
+            background: linear-gradient(to right, #fff1eb 0%, #ace0f9 100%);
+            border-radius: 12px; padding: 15px; margin-bottom: 15px; border: 2px dashed #a1c4fd;
+        }
+
+        /* ⏳ Loader */
+        #loader {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.95);
+            z-index: 9999; display: flex; justify-content: center; align-items: center; flex-direction: column;
+        }
+        .cute-spinner { font-size: 3rem; color: #ff9a9e; margin-bottom: 15px; animation: bounce 1s infinite; }
+
+        /* Responsive Fixes for Mobile */
+        @media (max-width: 768px) {
+            .header-bg { padding: 20px 0; margin-bottom: 20px; border-bottom-left-radius: 20px; border-bottom-right-radius: 20px; }
+            .header-bg h1 { font-size: 1.5rem; }
+            .header-bg::after { font-size: 5rem; }
+            .header-bg::before { font-size: 4rem; }
+            .card-body { padding: 15px; }
+            .btn { padding: 8px 15px; font-size: 0.85rem; }
+            .badge { font-size: 0.75rem; }
+            
+            /* Fix DataTables layout on mobile */
+            .dataTables_wrapper .row { flex-direction: column; gap: 10px; }
+            .dataTables_wrapper .col-md-6 { width: 100%; text-align: center !important; }
+            div.dataTables_filter input { width: 100%; margin-left: 0; margin-top: 5px; }
+        }
+        
+        .modal-content { border-radius: 20px; border: none; overflow: hidden; }
+        .modal-header { border-bottom: none; padding: 15px 20px; }
+        .modal-body { padding: 20px; }
+        .modal-footer { border-top: none; background: #f8f9fa; padding: 10px 20px; }
+    </style>
+</head>
+<body>
+
+    <!-- Global Loader 🎀 -->
+    <div id="loader">
+        <i class="fas fa-capsules cute-spinner"></i>
+        <h5 class="fw-bold" id="loaderText" style="color: #4a4e69; font-family: 'Mali', cursive;">กำลังเชื่อมต่อฐานข้อมูล...</h5>
+        <p class="text-muted small mb-0">รอสักครู่นะคะ ✨</p>
+    </div>
+
+    <!-- Header ☁️ -->
+    <div class="header-bg text-center">
+        <div class="container position-relative z-index-1">
+            <h1 class="fw-bold mb-2">
+                <i class="fas fa-hand-holding-medical fa-beat" style="color: #ffb6b9;"></i> 
+                ระบบบันทึกรายการยาและเวชภัณฑ์
+            </h1>
+            <p class="mb-0 fs-6">ที่ติดตามปริมาณสำรองคงคลังผู้ประกอบการ 🌸</p>
+        </div>
+    </div>
+
+    <div class="container px-2 px-md-3">
+        <!-- Navigation Tabs 🎈 -->
+        <div class="text-center">
+            <ul class="nav nav-pills" id="appTabs">
+                <li class="nav-item">
+                    <a class="nav-link active" href="javascript:void(0);" onclick="switchTab(event, 'wizard')">
+                        <i class="fas fa-clipboard-list me-1"></i> บันทึกสำรวจ
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="javascript:void(0);" onclick="switchTab(event, 'history')">
+                        <i class="fas fa-clock-rotate-left me-1"></i> ประวัติ
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <!-- ล็อกแท็บด้วยไอคอนกุญแจ -->
+                    <a class="nav-link" href="javascript:void(0);" onclick="switchTab(event, 'database')">
+                        <i class="fas fa-lock me-1"></i> ฐานข้อมูลยา
+                    </a>
+                </li>
+            </ul>
+        </div>
+
+        <!-- ================== SECTION 1: WIZARD 📝 ================== -->
+        <div id="section-wizard" class="tab-section">
+            <div class="card">
+                <div class="card-body">
+                    <!-- Step 1 -->
+                    <div id="step1" class="step-container active">
+                        <div class="text-center mb-4">
+                            <span class="badge bg-light text-primary border mb-2"><i class="fas fa-paw"></i> ขั้นตอนที่ 1 / 2</span>
+                            <h4 class="text-primary fw-bold font-cute">เลือกวันที่บันทึกข้อมูล 🗓️</h4>
+                        </div>
+                        <div class="row justify-content-center">
+                            <div class="col-12 col-md-6 text-center">
+                                <label class="form-label text-muted small mb-2">ระบบจะรวมข้อมูลในวันเดียวกันเข้าด้วยกันโดยอัตโนมัติ</label>
+                                <input type="date" id="auditDate" class="form-control text-center fs-6 shadow-sm">
+                            </div>
+                        </div>
+                        <div class="text-center mt-4">
+                            <button type="button" class="btn btn-primary shadow" onclick="goToStep2(true)">
+                                ไปลุยกันเลย! <i class="fas fa-paper-plane ms-1"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Step 2 -->
+                    <div id="step2" class="step-container">
+                        <div class="d-flex flex-column flex-md-row justify-content-between align-items-center mb-3 pb-2 border-bottom">
+                            <div class="text-center text-md-start mb-2 mb-md-0">
+                                <span class="badge bg-light text-primary border mb-1"><i class="fas fa-paw"></i> ขั้นตอนที่ 2 / 2</span>
+                                <h4 class="text-primary fw-bold mb-0 font-cute"><i class="fas fa-list-check me-1"></i> บันทึกปริมาณคงคลัง</h4>
+                            </div>
+                            <div class="text-center text-md-end">
+                                <span class="text-muted d-block small">ประจำวันที่สำรวจ</span>
+                                <span id="displayAuditDate" class="badge bg-white text-primary shadow-sm border px-2 py-1"></span>
+                                <button class="btn btn-sm btn-outline-info rounded-pill ms-1 shadow-sm sync-btn" onclick="refreshDataFromServer()" title="ดึงข้อมูลล่าสุด">
+                                    <i class="fas fa-sync-alt sync-icon"></i>
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <div class="info-box py-2 px-3">
+                            <h6 class="fw-bold text-dark font-cute mb-1"><i class="fas fa-lightbulb text-warning fa-shake me-1"></i> ทริคการทำงาน:</h6>
+                            <ul class="mb-0 text-dark small" style="line-height: 1.5; padding-left: 20px;">
+                                <li>สี <b style="color: #2e7d32;">เขียว</b> = มีคนบันทึกไว้แล้ว (แก้ทับได้)</li>
+                                <li>สี <b style="color: #1565c0;">ฟ้า</b> = คุณพิมพ์ค้างไว้</li>
+                                <li>เว้นว่างไว้ = ไม่ลบทับข้อมูลเพื่อน <b>(ถ้าต้องการเซ็ต 0 ให้พิมพ์ 0)</b></li>
+                            </ul>
+                        </div>
+
+                        <div class="table-responsive">
+                            <table id="wizardTable" class="table table-cute w-100 text-center">
+                                <thead>
+                                    <tr>
+                                        <th width="5%">No.</th>
+                                        <th width="20%">ชื่อยา 💊</th>
+                                        <th width="10%">รูปแบบ</th>
+                                        <th width="20%">ความแรง</th>
+                                        <th width="15%">รหัส HOS</th>
+                                        <th width="10%">หน่วย</th>
+                                        <th width="20%">ยอดคงคลัง</th>
+                                    </tr>
+                                </thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                        
+                        <div class="d-flex justify-content-between mt-4 pt-3 border-top">
+                            <button type="button" class="btn btn-outline-secondary shadow-sm" onclick="goToStep1()">
+                                <i class="fas fa-arrow-left me-1"></i> กลับ
+                            </button>
+                            <button type="button" class="btn btn-success shadow" onclick="saveAudit()">
+                                <i class="fas fa-check-circle me-1"></i> บันทึกเข้าระบบ 💖
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================== SECTION 2: HISTORY ⏳ ================== -->
+        <div id="section-history" class="tab-section" style="display:none;">
+            <div class="card">
+                <div class="card-body">
+                    <div class="d-flex flex-column flex-md-row justify-content-between align-items-center mb-3">
+                        <h4 class="text-primary fw-bold mb-2 mb-md-0 font-cute"><i class="fas fa-history me-1"></i> ประวัติการตรวจสอบ</h4>
+                        <button class="btn btn-sm btn-outline-primary rounded-pill shadow-sm sync-btn" onclick="refreshDataFromServer()">
+                            <i class="fas fa-sync-alt sync-icon"></i> โหลดใหม่
+                        </button>
+                    </div>
+                    <div class="table-responsive">
+                        <table id="historyTable" class="table table-cute w-100 text-center align-middle">
+                            <thead>
+                                <tr>
+                                    <th>วันที่สำรวจ</th>
+                                    <th>อัพเดทล่าสุด</th>
+                                    <th>นับแล้ว ✔️</th>
+                                    <th>จัดการ</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================== SECTION 3: DATABASE 🗄️ ================== -->
+        <div id="section-database" class="tab-section" style="display:none;">
+            <div class="card">
+                <div class="card-body">
+                    <div class="d-flex flex-column flex-md-row justify-content-between align-items-center mb-3">
+                        <h4 class="text-primary fw-bold mb-2 mb-md-0 font-cute"><i class="fas fa-database me-1"></i> ฐานข้อมูลยา</h4>
+                        <button type="button" class="btn btn-sm btn-success shadow-sm" onclick="openDbModal()">
+                            <i class="fas fa-plus me-1"></i> เพิ่มใหม่
+                        </button>
+                    </div>
+                    <div class="table-responsive">
+                        <table id="dbTable" class="table table-cute w-100 text-center align-middle">
+                            <thead>
+                                <tr>
+                                    <th>No.</th>
+                                    <th>ชื่อยา 💊</th>
+                                    <th>รูปแบบ</th>
+                                    <th>ความแรง</th>
+                                    <th>รหัส HOS</th>
+                                    <th>หน่วย</th>
+                                    <th>สถานะ</th>
+                                    <th>จัดการ</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div> <!-- End Container -->
+
+    <!-- ================== MODALS ================== -->
+
+    <!-- Database Add/Edit Modal -->
+    <div class="modal fade" id="dbModal" tabindex="-1" data-bs-backdrop="static">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content shadow-lg">
+                <div class="modal-header" style="background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);">
+                    <h5 class="modal-title fw-bold text-dark font-cute" id="dbModalTitle"><i class="fas fa-pills me-1"></i> จัดการรายการยา</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="dbForm" class="small">
+                        <input type="hidden" id="db_ID">
+                        <div class="mb-2">
+                            <label class="form-label fw-bold mb-1">ลำดับ <span class="text-danger">*</span></label>
+                            <input type="number" class="form-control form-control-sm" id="db_Seq" required>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label fw-bold mb-1">ชื่อยา <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control form-control-sm border-success" id="db_Name" required>
+                        </div>
+                        <div class="row">
+                            <div class="col-6 mb-2">
+                                <label class="form-label fw-bold mb-1">รูปแบบ</label>
+                                <input type="text" class="form-control form-control-sm" id="db_Form" placeholder="inj">
+                            </div>
+                            <div class="col-6 mb-2">
+                                <label class="form-label fw-bold mb-1">หน่วย</label>
+                                <input type="text" class="form-control form-control-sm" id="db_Unit" placeholder="vial">
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label fw-bold mb-1">ความแรง</label>
+                            <input type="text" class="form-control form-control-sm" id="db_Strength">
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label fw-bold mb-1">รหัส HOS</label>
+                            <input type="text" class="form-control form-control-sm" id="db_HosCode">
+                        </div>
+                        <div class="mt-3 p-2 rounded" style="background-color: #f8f9fa; border: 1px dashed #ced4da;">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="db_Status" checked>
+                                <label class="form-check-label text-success fw-bold font-cute small" id="db_StatusLabel">มีความแรงนี้</label>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-sm btn-light rounded-pill px-3" data-bs-dismiss="modal">ยกเลิก</button>
+                    <button type="button" class="btn btn-sm btn-success rounded-pill px-3 shadow" onclick="saveDbItem()"><i class="fas fa-save me-1"></i> บันทึก</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- View Audit Details Modal -->
+    <div class="modal fade" id="viewAuditModal" tabindex="-1">
+        <div class="modal-dialog modal-xl modal-dialog-centered">
+            <div class="modal-content shadow-lg">
+                <div class="modal-header" style="background: linear-gradient(135deg, #e0c3fc 0%, #8ec5fc 100%);">
+                    <h5 class="modal-title fw-bold text-dark font-cute fs-6"><i class="fas fa-file-contract me-1"></i> รายละเอียดการสำรวจ: <span id="viewAuditDate" class="badge bg-white text-dark ms-1"></span></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-2 p-md-4">
+                    <div class="table-responsive">
+                        <table id="viewAuditTable" class="table table-cute w-100 text-center align-middle">
+                            <thead>
+                                <tr>
+                                    <th>No.</th>
+                                    <th>ชื่อยา</th>
+                                    <th>รูปแบบ</th>
+                                    <th>ความแรง</th>
+                                    <th>รหัส HOS</th>
+                                    <th>หน่วย</th>
+                                    <th>วันที่บันทึก</th>
+                                    <th>คงคลัง ✨</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+    <script src="https://cdn.datatables.net/buttons/2.4.1/js/dataTables.buttons.min.js"></script>
+    <script src="https://cdn.datatables.net/buttons/2.4.1/js/buttons.bootstrap5.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdn.datatables.net/buttons/2.4.1/js/buttons.html5.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <script>
+        const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbx5E63sQwEALXqU-Sk4T5TGkSdQiA3XUrQy_O_pZb2lCEYAHrv-f434wdp2yQ9S-hi4/exec';
+
+        let globalDb = [];
+        let globalAudits = [];
+        let wizardDataTable = null;
+        let dbDataTable = null;
+        let historyDataTable = null;
+        let viewDataTable = null;
+        let isDbUnlocked = false; // ตัวแปรเก็บสถานะว่าปลดล็อก Database แล้วหรือยัง
+
+        async function fetchAPI(action, payload = {}) {
+            try {
+                const response = await fetch(SCRIPT_URL, {
+                    method: 'POST',
+                    body: JSON.stringify({ action: action, payload: payload }),
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' }
+                });
+                const text = await response.text();
+                try {
+                    return JSON.parse(text);
+                } catch (jsonErr) {
+                    return { success: false, error: "การตอบกลับจากเซิร์ฟเวอร์ผิดพลาด" };
+                }
+            } catch (error) {
+                return { success: false, error: "ไม่สามารถเชื่อมต่อกับเซิร์ฟเวอร์ได้" };
+            }
+        }
+
+        $(document).ready(function() {
+            document.getElementById('auditDate').valueAsDate = new Date();
+            let savedDate = localStorage.getItem('wizardDate');
+            if(savedDate) document.getElementById('auditDate').value = savedDate;
+            
+            $('#db_Status').change(function() {
+                if($(this).is(':checked')) {
+                    $('#db_StatusLabel').html('<i class="fas fa-check-circle"></i> มีความแรงนี้').removeClass('text-danger').addClass('text-success');
+                } else {
+                    $('#db_StatusLabel').html('<i class="fas fa-times-circle"></i> ไม่มี').removeClass('text-success').addClass('text-danger');
+                }
+            });
+
+            loadInitialData();
+        });
+
+        // 🟢 โหลดข้อมูลครั้งแรกตอนเข้าเว็บ (ยังคงใช้ Loader บังจอเพื่อให้ข้อมูลพร้อมที่สุด)
+        async function loadInitialData(showNotify = false) {
+            $('#loaderText').text('กำลังดึงข้อมูล...');
+            $('#loader').show();
+            
+            const res = await fetchAPI('getData');
+            
+            if (res && res.success !== false) {
+                globalDb = res.database || [];
+                globalAudits = res.audits || [];
+                
+                initTables();
+                $('#loader').fadeOut();
+
+                if (showNotify) {
+                    Swal.fire({ toast: true, position: 'top-end', showConfirmButton: false, timer: 2000, icon: 'success', title: 'ดึงข้อมูลล่าสุดเรียบร้อย ✨' });
+                }
+
+                let savedInputs = localStorage.getItem('wizardInputs');
+                if (savedInputs && Object.keys(JSON.parse(savedInputs)).length > 0 && $('#step2').hasClass('active') === false) {
+                    goToStep2(false); 
+                } else if ($('#step2').hasClass('active')) {
+                    buildWizardTable();
+                }
+
+            } else {
+                $('#loader').fadeOut();
+                Swal.fire('ข้อผิดพลาด', res.error || 'ไม่สามารถโหลดข้อมูลได้', 'error');
+            }
+        }
+
+        // 🟢 ฟังก์ชันซิงค์ข้อมูลพื้นหลังแบบเงียบๆ (ไม่บังจอ)
+        async function syncDataInBackground() {
+            // หมุนไอคอน Refresh ทั้งสองหน้าเพื่อบอกว่ากำลังแอบโหลดนะ
+            $('.sync-icon').removeClass('fa-sync-alt').addClass('fa-spinner fa-spin text-warning');
+            
+            const res = await fetchAPI('getData');
+            if (res && res.success !== false) {
+                globalAudits = res.audits || [];
+                globalDb = res.database || [];
+                
+                // ถ้าเปิดหน้า Step 2 อยู่ ให้ปั้นตารางใหม่เนียนๆ (สีเขียวจะเด้งขึ้นมาเอง)
+                if ($('#step2').hasClass('active')) {
+                    buildWizardTable();
+                }
+                // ถ้าเปิดหน้าประวัติอยู่ ก็รีเฟรชตารางประวัติให้
+                if ($('#section-history').is(':visible')) {
+                    initHistoryTable();
+                }
+            }
+            
+            // หยุดหมุน
+            $('.sync-icon').removeClass('fa-spinner fa-spin text-warning').addClass('fa-sync-alt');
+        }
+
+        // เมื่อกดปุ่ม Refresh (วงกลมๆ)
+        async function refreshDataFromServer() {
+            await syncDataInBackground();
+            Swal.fire({ toast: true, position: 'top-end', showConfirmButton: false, timer: 1500, icon: 'success', title: 'อัปเดตข้อมูลล่าสุดแล้ว ✨' });
+        }
+
+        function initTables() {
+            initDatabaseTable();
+            initHistoryTable();
+        }
+
+        // ================= TAB NAVIGATION (With PIN Protection) =================
+        async function switchTab(event, tabName) {
+            if(event) event.preventDefault();
+
+            // ระบบตรวจสอบรหัสผ่านเมื่อเข้าแท็บ ฐานข้อมูลยา
+            if (tabName === 'database' && !isDbUnlocked) {
+                const { value: password } = await Swal.fire({
+                    title: '🔐 จำเป็นต้องใช้รหัสผ่าน',
+                    text: 'กรุณาใส่รหัสผ่านเพื่อจัดการฐานข้อมูล',
+                    input: 'password',
+                    inputPlaceholder: 'ใส่รหัสผ่าน 4 หลัก',
+                    inputAttributes: { maxlength: 10, autocapitalize: 'off', autocorrect: 'off' },
+                    showCancelButton: true,
+                    confirmButtonText: 'เข้าสู่ระบบ',
+                    cancelButtonText: 'ยกเลิก',
+                    confirmButtonColor: '#667eea'
+                });
+
+                if (password === '3114') {
+                    isDbUnlocked = true; 
+                    Swal.fire({ toast: true, position: 'top-end', showConfirmButton: false, timer: 1500, icon: 'success', title: 'ปลดล็อกสำเร็จ' });
+                } else {
+                    if (password !== undefined) {
+                        Swal.fire('รหัสผ่านไม่ถูกต้อง', 'คุณไม่มีสิทธิ์เข้าถึงหน้านี้', 'error');
+                    }
+                    return; 
+                }
+            }
+
+            $('.nav-link').removeClass('active');
+            $('.tab-section').hide();
+            
+            if(tabName === 'wizard') {
+                $('#section-wizard').fadeIn();
+                $($('.nav-link')[0]).addClass('active');
+            } else if(tabName === 'history') {
+                $('#section-history').fadeIn();
+                $($('.nav-link')[1]).addClass('active');
+            } else if(tabName === 'database') {
+                $('#section-database').fadeIn();
+                $($('.nav-link')[2]).addClass('active');
+                $($('.nav-link')[2]).html('<i class="fas fa-lock-open me-1"></i> ฐานข้อมูลยา');
+            }
+        }
+
+        // ================= SECTION 1: WIZARD =================
+        function goToStep1() {
+            $('#step2').removeClass('active');
+            $('#step1').addClass('active');
+        }
+
+        // 🟢 เปลี่ยนจังหวะกด "ถัดไป" ให้เร็วปรื๊ด แล้วไปโหลดพื้นหลังแทน
+        function goToStep2(clearData = false) {
+            let date = $('#auditDate').val();
+            if(!date) {
+                Swal.fire('แจ้งเตือน', 'กรุณาเลือกวันที่บันทึกข้อมูลด้วยนะคะ 🥺', 'warning');
+                return;
+            }
+
+            if(clearData) localStorage.removeItem('wizardInputs');
+
+            localStorage.setItem('wizardDate', date);
+            $('#displayAuditDate').text(formatDateThai(date));
+            
+            $('#step1').removeClass('active');
+            $('#step2').addClass('active');
+
+            // 1. สร้างตารางให้เห็นทันที (ความรู้สึกจะเร็วมาก)
+            buildWizardTable();
+            
+            // 2. แอบส่ง Request ไปเช็คเซิร์ฟเวอร์แบบเงียบๆ
+            syncDataInBackground();
+        }
+
+        function buildWizardTable() {
+            if (wizardDataTable) wizardDataTable.destroy();
+
+            let tbody = $('#wizardTable tbody');
+            tbody.empty();
+
+            let activeItems = globalDb.filter(item => item['สถานะ'] === true || String(item['สถานะ']) === 'true' || item['สถานะ'] === 'TRUE');
+            let savedInputs = JSON.parse(localStorage.getItem('wizardInputs')) || {};
+            
+            let date = $('#auditDate').val();
+            let serverDataMap = {};
+            let existingAudit = globalAudits.find(a => normalizeDate(a['วันที่บันทึก']) === date);
+            if(existingAudit && existingAudit['ข้อมูล (JSON)']) {
+                try {
+                    let items = JSON.parse(existingAudit['ข้อมูล (JSON)']);
+                    items.forEach(i => { if(i.Qty !== "" && i.Qty !== null) serverDataMap[i.ID] = i.Qty; });
+                } catch(e) {}
+            }
+
+            activeItems.forEach(item => {
+                let localVal = savedInputs[item.ID] !== undefined ? savedInputs[item.ID] : '';
+                let serverVal = serverDataMap[item.ID] !== undefined ? serverDataMap[item.ID] : '';
+                let displayVal = localVal !== '' ? localVal : serverVal;
+                
+                let inputClass = "form-control input-qty";
+                if(localVal !== '') inputClass += " has-local-data";
+                else if (serverVal !== '') inputClass += " has-server-data";
+                
+                let tr = `
+                    <tr>
+                        <td><span class="text-muted small">${item['ลำดับ']}</span></td>
+                        <td class="fw-bold text-primary text-start" style="font-size: 0.95rem;">${item['ชื่อยา']}</td>
+                        <td>${item['รูปแบบ']}</td>
+                        <td><span class="text-muted small">${item['ความแรง']}</span></td>
+                        <td><code>${item['รหัส HOS']}</code></td>
+                        <td>${item['หน่วย']}</td>
+                        <td>
+                            <input type="number" class="${inputClass}" data-id="${item.ID}" value="${displayVal}" onkeyup="saveInputState(this)" onchange="saveInputState(this)" placeholder="-">
+                        </td>
+                    </tr>
+                `;
+                tbody.append(tr);
+            });
+
+            wizardDataTable = $('#wizardTable').DataTable({
+                pageLength: 20,
+                lengthMenu: [[20, 30, -1], [20, 30, "All"]],
+                language: { url: '//cdn.datatables.net/plug-ins/1.13.6/i18n/th.json' },
+                ordering: false,
+                stateSave: true,
+                dom: '<"row align-items-center mb-2"<"col-sm-12 col-md-6"l><"col-sm-12 col-md-6 mt-2 mt-md-0"f>>rt<"bottom"ip>'
+            });
+        }
+
+        function saveInputState(inputEle) {
+            let id = $(inputEle).data('id');
+            let val = $(inputEle).val();
+            
+            $(inputEle).removeClass('has-server-data').addClass('has-local-data');
+            if(val === "") $(inputEle).removeClass('has-local-data');
+
+            let savedInputs = JSON.parse(localStorage.getItem('wizardInputs')) || {};
+            savedInputs[id] = val;
+            localStorage.setItem('wizardInputs', JSON.stringify(savedInputs));
+        }
+
+        // 🟢 บันทึกข้อมูลยังคงต้องมี Loader บังจอ เพื่อป้องกันการกดเบิ้ลและรอความมั่นใจ
+        function saveAudit() {
+            let localInputs = JSON.parse(localStorage.getItem('wizardInputs')) || {};
+            
+            if(!Object.values(localInputs).some(val => val !== "")) {
+                Swal.fire('ข้อมูลว่างเปล่า', 'ยังไม่ได้กรอกตัวเลขปริมาณยาเลยน้า 🥺', 'warning');
+                return;
+            }
+
+            let date = $('#auditDate').val();
+            let activeItems = globalDb.filter(item => item['สถานะ'] === true || String(item['สถานะ']) === 'true' || item['สถานะ'] === 'TRUE');
+
+            Swal.fire({
+                title: 'ยืนยันการบันทึก 💖',
+                html: "ระบบจะนำตัวเลขของคุณไปอัปเดต<br>และรวมกับเพื่อนๆ ในวันที่ <b>" + formatDateThai(date) + "</b>",
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonColor: '#84fab0',
+                cancelButtonColor: '#d2dae2',
+                confirmButtonText: '<i class="fas fa-heart text-dark"></i> <span class="text-dark fw-bold">บันทึกเลย</span>',
+                cancelButtonText: '<span class="text-dark">ขอกลับไปดูก่อน</span>'
+            }).then(async (result) => {
+                if (result.isConfirmed) {
+                    $('#loaderText').text('กำลังส่งขึ้นฟ้า... ☁️');
+                    $('#loader').show();
+                    
+                    const latestRes = await fetchAPI('getData');
+                    if (latestRes && latestRes.success !== false) globalAudits = latestRes.audits || [];
+
+                    let existingAuditIndex = globalAudits.findIndex(a => normalizeDate(a['วันที่บันทึก']) === date);
+                    let finalItems = [];
+                    
+                    if (existingAuditIndex > -1) {
+                        let serverItems = JSON.parse(globalAudits[existingAuditIndex]['ข้อมูล (JSON)']);
+                        let serverDataMap = {};
+                        serverItems.forEach(i => serverDataMap[i.ID] = i.Qty);
+
+                        activeItems.forEach(item => {
+                            let newQty = localInputs[item.ID];
+                            let finalQty = (newQty !== undefined && newQty !== "") ? newQty : (serverDataMap[item.ID] || "");
+                            finalItems.push({ ID: item.ID, Seq: item['ลำดับ'], Name: item['ชื่อยา'], Form: item['รูปแบบ'], Strength: item['ความแรง'], HosCode: item['รหัส HOS'], Unit: item['หน่วย'], Qty: finalQty });
+                        });
+                    } else {
+                        activeItems.forEach(item => {
+                            finalItems.push({ ID: item.ID, Seq: item['ลำดับ'], Name: item['ชื่อยา'], Form: item['รูปแบบ'], Strength: item['ความแรง'], HosCode: item['รหัส HOS'], Unit: item['หน่วย'], Qty: localInputs[item.ID] || "" });
+                        });
+                    }
+
+                    let payload = { date: date, jsonStr: JSON.stringify(finalItems) };
+                    const res = await fetchAPI('saveAudit', payload);
+                    
+                    if (res && res.success) {
+                        localStorage.removeItem('wizardDate');
+                        localStorage.removeItem('wizardInputs');
+                        $('#auditDate').val(new Date().toISOString().split('T')[0]); 
+                        
+                        await syncDataInBackground(); // อัปเดตข้อมูลเงียบๆ 
+                        $('#loader').fadeOut();
+                        
+                        Swal.fire('สำเร็จ! 🎉', 'บันทึกข้อมูลเรียบร้อยแล้ว เก่งมากค่ะ', 'success').then(() => {
+                            goToStep1();
+                            switchTab(null, 'history');
+                        });
+                    } else {
+                        $('#loader').fadeOut();
+                        Swal.fire('ข้อผิดพลาด', res.error || 'บันทึกข้อมูลไม่สำเร็จ', 'error');
+                    }
+                }
+            });
+        }
+
+        // ================= SECTION 2: HISTORY =================
+        function initHistoryTable() {
+            if (historyDataTable) historyDataTable.destroy();
+            let tbody = $('#historyTable tbody');
+            tbody.empty();
+
+            globalAudits.forEach(audit => {
+                let normDate = normalizeDate(audit['วันที่บันทึก']);
+                let dateDisplay = formatDateThai(normDate);
+                let timestampDisplay = audit['เวลาที่บันทึก'] || '-';
+                
+                let countFilled = 0;
+                try {
+                    let items = JSON.parse(audit['ข้อมูล (JSON)']);
+                    countFilled = items.filter(i => i.Qty !== "").length;
+                } catch(e) {}
+                
+                let progressBadge = countFilled > 0 ? `<span class="badge bg-success shadow-sm px-2"><i class="fas fa-check"></i> ${countFilled}</span>` : '<span class="badge bg-secondary shadow-sm px-2">0</span>';
+
+                let tr = `
+                    <tr>
+                        <td class="fw-bold text-primary">${dateDisplay}</td>
+                        <td class="text-muted small">${timestampDisplay}</td>
+                        <td>${progressBadge}</td>
+                        <td>
+                            <button type="button" class="btn btn-info text-white btn-action shadow-sm" onclick="viewAudit('${normDate}')"><i class="fas fa-file-excel"></i></button>
+                            <button type="button" class="btn btn-warning text-dark btn-action shadow-sm" onclick="editAudit('${normDate}')"><i class="fas fa-edit"></i></button>
+                            <button type="button" class="btn btn-danger btn-action shadow-sm" onclick="deleteAudit('${normDate}')"><i class="fas fa-trash"></i></button>
+                        </td>
+                    </tr>
+                `;
+                tbody.append(tr);
+            });
+
+            historyDataTable = $('#historyTable').DataTable({
+                pageLength: 20,
+                lengthMenu: [[20, 30, -1], [20, 30, "All"]],
+                order: [[1, 'desc']], 
+                language: { url: '//cdn.datatables.net/plug-ins/1.13.6/i18n/th.json' },
+                dom: '<"row align-items-center mb-2"<"col-sm-12 col-md-6"l><"col-sm-12 col-md-6 mt-2 mt-md-0"f>>rt<"bottom"ip>'
+            });
+        }
+
+        function viewAudit(dateStr) {
+            let audit = globalAudits.find(a => normalizeDate(a['วันที่บันทึก']) === dateStr);
+            if(!audit) return;
+
+            $('#viewAuditDate').text(formatDateThai(dateStr));
+            let items = [];
+            try { items = JSON.parse(audit['ข้อมูล (JSON)']); } catch(e) {}
+
+            if (viewDataTable) viewDataTable.destroy();
+            let tbody = $('#viewAuditTable tbody');
+            tbody.empty();
+
+            items.forEach(item => {
+                let qtyDisplay = item.Qty !== "" ? `<span class="badge bg-primary fs-6 shadow-sm px-2">${item.Qty}</span>` : '<span class="text-muted">-</span>';
+                let tr = `
+                    <tr>
+                        <td class="small text-muted">${item.Seq}</td>
+                        <td class="fw-bold text-start text-primary" style="font-size: 0.9rem;">${item.Name}</td>
+                        <td>${item.Form}</td>
+                        <td class="small text-muted">${item.Strength}</td>
+                        <td><code>${item.HosCode}</code></td>
+                        <td>${item.Unit}</td>
+                        <td class="small text-muted">${formatDateThai(dateStr)}</td>
+                        <td>${qtyDisplay}</td>
+                    </tr>
+                `;
+                tbody.append(tr);
+            });
+
+            viewDataTable = $('#viewAuditTable').DataTable({
+                pageLength: -1,
+                lengthMenu: [[20, 30, -1], [20, 30, "All"]],
+                dom: '<"row align-items-center mb-3"<"col-12 text-center text-md-start"B><"col-12 mt-3"f>>rt<"bottom"ip>',
+                buttons: [{ extend: 'excelHtml5', text: '<i class="fas fa-file-excel me-1"></i> โหลด Excel', className: 'btn btn-success rounded-pill shadow px-3 py-1 fw-bold btn-sm', title: 'รายงานคงคลังยา_' + dateStr }],
+                language: { url: '//cdn.datatables.net/plug-ins/1.13.6/i18n/th.json' }
+            });
+
+            var myModal = new bootstrap.Modal(document.getElementById('viewAuditModal'));
+            myModal.show();
+        }
+
+        function editAudit(dateStr) {
+            $('#auditDate').val(dateStr);
+            localStorage.setItem('wizardDate', dateStr);
+            localStorage.removeItem('wizardInputs');
+
+            switchTab(null, 'wizard');
+            goToStep2(false); 
+        }
+
+        // ================= ฟังก์ชันลบประวัติ พร้อมระบบใส่รหัสผ่าน =================
+        function deleteAudit(dateStr) {
+            Swal.fire({
+                title: 'ใส่รหัสผ่านเพื่อลบ',
+                text: "ข้อมูลของเพื่อนๆ ในวันนี้ จะหายไปตลอดกาลเลยนะ",
+                icon: 'warning',
+                input: 'password',
+                inputPlaceholder: 'รหัสผ่าน 4 หลัก',
+                inputAttributes: { maxlength: 10, autocapitalize: 'off', autocorrect: 'off' },
+                showCancelButton: true,
+                confirmButtonColor: '#ffb6b9',
+                cancelButtonColor: '#d2dae2',
+                confirmButtonText: '<i class="fas fa-trash"></i> ยืนยันการลบ',
+                cancelButtonText: 'ยกเลิก',
+                preConfirm: (password) => {
+                    if (password !== '3114') {
+                        Swal.showValidationMessage('รหัสผ่านไม่ถูกต้อง 🥺');
+                    }
+                    return password === '3114';
+                }
+            }).then(async (result) => {
+                if (result.isConfirmed) {
+                    $('#loaderText').text('กำลังลบข้อมูล... 🗑️');
+                    $('#loader').show();
+                    
+                    const res = await fetchAPI('deleteAudit', { date: dateStr });
+                    if(res && res.success) {
+                        await loadInitialData();
+                        Swal.fire('ลบแล้วจ้า! 💨', res.message, 'success');
+                    } else {
+                        $('#loader').fadeOut();
+                        Swal.fire('ข้อผิดพลาด', res.error || 'ลบข้อมูลไม่สำเร็จ', 'error');
+                    }
+                }
+            });
+        }
+
+        // ================= SECTION 3: DATABASE =================
+        function initDatabaseTable() {
+            if (dbDataTable) dbDataTable.destroy();
+            let tbody = $('#dbTable tbody');
+            tbody.empty();
+
+            globalDb.forEach(item => {
+                let isActive = item['สถานะ'] === true || String(item['สถานะ']) === 'true' || item['สถานะ'] === 'TRUE';
+                let statusBadge = isActive 
+                    ? '<span class="text-success fw-bold small"><i class="fas fa-check-circle"></i> มี</span>' 
+                    : '<span class="text-danger fw-bold small"><i class="fas fa-times-circle"></i> ไม่มี</span>';
+                
+                let tr = `
+                    <tr>
+                        <td class="text-muted small">${item['ลำดับ']}</td>
+                        <td class="fw-bold text-start text-primary" style="font-size: 0.9rem;">${item['ชื่อยา']}</td>
+                        <td>${item['รูปแบบ']}</td>
+                        <td class="small text-muted">${item['ความแรง']}</td>
+                        <td><code>${item['รหัส HOS']}</code></td>
+                        <td>${item['หน่วย']}</td>
+                        <td>${statusBadge}</td>
+                        <td>
+                            <button type="button" class="btn btn-warning btn-action shadow-sm" onclick='editDbItem(${JSON.stringify(item).replace(/'/g, "&#39;")})'><i class="fas fa-pen text-dark"></i></button>
+                            <button type="button" class="btn btn-danger btn-action shadow-sm" onclick="deleteDbItem('${item.ID}')"><i class="fas fa-trash text-white"></i></button>
+                        </td>
+                    </tr>
+                `;
+                tbody.append(tr);
+            });
+
+            dbDataTable = $('#dbTable').DataTable({
+                pageLength: 20,
+                lengthMenu: [[20, 30, -1], [20, 30, "All"]],
+                language: { url: '//cdn.datatables.net/plug-ins/1.13.6/i18n/th.json' },
+                dom: '<"row align-items-center mb-2"<"col-sm-12 col-md-6"l><"col-sm-12 col-md-6 mt-2 mt-md-0"f>>rt<"bottom"ip>'
+            });
+        }
+
+        var dbModalIns = null;
+        function openDbModal() {
+            document.getElementById('dbForm').reset();
+            $('#db_ID').val('');
+            let maxSeq = globalDb.length > 0 ? Math.max(...globalDb.map(r => Number(r['ลำดับ']) || 0)) : 0;
+            $('#db_Seq').val(maxSeq + 1);
+            $('#dbModalTitle').html('<i class="fas fa-plus-circle me-2 text-primary"></i>เพิ่มรายการยาใหม่ 🌟');
+            $('#db_Status').prop('checked', true).trigger('change');
+            dbModalIns = new bootstrap.Modal(document.getElementById('dbModal'));
+            dbModalIns.show();
+        }
+
+        function editDbItem(item) {
+            $('#db_ID').val(item.ID);
+            $('#db_Seq').val(item['ลำดับ']);
+            $('#db_Name').val(item['ชื่อยา']);
+            $('#db_Form').val(item['รูปแบบ']);
+            $('#db_Strength').val(item['ความแรง']);
+            $('#db_HosCode').val(item['รหัส HOS']);
+            $('#db_Unit').val(item['หน่วย']);
+            let isActive = (item['สถานะ'] === true || String(item['สถานะ']) === 'true' || item['สถานะ'] === 'TRUE');
+            $('#db_Status').prop('checked', isActive).trigger('change');
+            $('#dbModalTitle').html('<i class="fas fa-edit me-2 text-warning"></i>แก้ไขรายการยา ✏️');
+            dbModalIns = new bootstrap.Modal(document.getElementById('dbModal'));
+            dbModalIns.show();
+        }
+
+        async function saveDbItem() {
+            let name = $('#db_Name').val();
+            let seq = $('#db_Seq').val();
+            if(!name || !seq) { Swal.fire('แงงง', 'อย่าลืมกรอกลำดับและชื่อยานะคะ 🥺', 'error'); return; }
+
+            let payload = { ID: $('#db_ID').val(), 'ลำดับ': seq, 'ชื่อยา': name, 'รูปแบบ': $('#db_Form').val(), 'ความแรง': $('#db_Strength').val(), 'รหัส HOS': $('#db_HosCode').val(), 'หน่วย': $('#db_Unit').val(), 'สถานะ': $('#db_Status').is(':checked') };
+            $('#loaderText').text('กำลังบันทึกข้อมูลยา...'); $('#loader').show(); dbModalIns.hide();
+
+            const res = await fetchAPI('saveDbItem', payload);
+            if(res && res.success) { await loadInitialData(); Swal.fire('เย้! 🎉', res.message, 'success'); } 
+            else { $('#loader').fadeOut(); Swal.fire('ข้อผิดพลาด', res.error || 'บันทึกรายการยาไม่สำเร็จ', 'error'); }
+        }
+
+        function deleteDbItem(id) {
+            Swal.fire({
+                title: 'ลบยานี้ทิ้งไหม? 🗑️', text: "ข้อมูลนี้จะถูกลบออกจากฐานข้อมูลกลางเลยนะ", icon: 'warning', showCancelButton: true, confirmButtonColor: '#ffb6b9', cancelButtonColor: '#d2dae2', confirmButtonText: 'ลบทิ้งเลย!', cancelButtonText: 'ไม่เอาดีกว่า'
+            }).then(async (result) => {
+                if (result.isConfirmed) {
+                    $('#loaderText').text('กำลังลบข้อมูล... 💨'); $('#loader').show();
+                    const res = await fetchAPI('deleteDbItem', { id: id });
+                    if(res && res.success) { await loadInitialData(); Swal.fire('ลบแล้วจ้า!', res.message, 'success'); } 
+                    else { $('#loader').fadeOut(); Swal.fire('ข้อผิดพลาด', res.error || 'ลบข้อมูลไม่สำเร็จ', 'error'); }
+                }
+            });
+        }
+
+        function normalizeDate(dateVal) {
+            if (!dateVal) return '';
+            if (typeof dateVal === 'string') { let match = dateVal.match(/^(\d{4}-\d{2}-\d{2})/); if (match) return match[1]; }
+            try { let d = new Date(dateVal); if (!isNaN(d.getTime())) { let year = d.getFullYear(); let month = ('0' + (d.getMonth() + 1)).slice(-2); let day = ('0' + d.getDate()).slice(-2); return `${year}-${month}-${day}`; } } catch(e) {}
+            return String(dateVal);
+        }
+
+        function formatDateThai(dateStr) {
+            if(!dateStr) return '-'; const date = new Date(dateStr); if (isNaN(date.getTime())) return dateStr;
+            const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+            return `${date.getDate()} ${months[date.getMonth()]} ${date.getFullYear() + 543}`;
+        }
+    </script>
+</body>
+</html>
